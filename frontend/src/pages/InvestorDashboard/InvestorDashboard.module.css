@@ -1,397 +1,226 @@
-.container {
-  padding: 20px;
-  max-width: 1400px;
-  margin: 0 auto;
-  margin-top: 8rem;
-  min-height: calc(100vh - 200px);
+/* ============================================================================
+   Investor dashboard
+   ----------------------------------------------------------------------------
+   Saved startups, interests already sent, and what's newly listed.
+   ========================================================================= */
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--sl-bg);
+  color: var(--sl-text);
 }
 
-.header {
-  text-align: center;
-  margin-bottom: 3rem;
+.body {
+  flex: 1;
+  padding-top: calc(var(--sl-navbar-height) + var(--sl-space-10));
+  padding-bottom: var(--sl-space-20);
 }
 
-.header h1 {
-  font-size: 2rem;
-  color: #343434;
-  font-weight: bold;
-  margin-bottom: 0.5rem;
+.head {
+  margin-bottom: var(--sl-space-8);
 }
 
-.header p {
-  color: #555;
-  font-size: 1.1rem;
+.title {
+  font-size: clamp(1.625rem, 3.2vw, var(--sl-text-3xl));
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
 }
 
-.statsSection {
+.lede {
+  margin-top: var(--sl-space-2);
+  font-size: var(--sl-text-md);
+  color: var(--sl-text-muted);
+}
+
+/* ── Stats ─────────────────────────────────────────────────────────────── */
+
+.stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 2rem;
-  margin-bottom: 3rem;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--sl-space-4);
+  margin-bottom: var(--sl-space-10);
 }
 
-.statCard {
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 7px;
-  padding: 2rem;
-  text-align: center;
-  box-shadow: 0 2px 8px rgba(106, 106, 106, 0.04);
-  transition: box-shadow 0.3s ease;
-}
-
-.statCard:hover {
-  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
-}
-
-.statNumber {
-  font-size: 2.5rem;
-  font-weight: bold;
-  color: #434343;
-  margin-bottom: 0.5rem;
+.stat {
+  padding: var(--sl-space-5);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
 }
 
 .statLabel {
-  color: #4a4a4a;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  display: block;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
 }
 
-.tabNavigation {
+.statNumber {
+  display: block;
+  margin-top: var(--sl-space-2);
+  font-size: var(--sl-text-4xl);
+  font-weight: var(--sl-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: var(--sl-tracking-display);
+  color: var(--sl-text);
+}
+
+/* ── Tabs ──────────────────────────────────────────────────────────────── */
+
+.tabs {
   display: flex;
-  background: white;
-  border-radius: 7px;
-  padding: 0.5rem;
-  margin-bottom: 2rem;
-  box-shadow: 0 2px 8px rgba(106, 106, 106, 0.04);
-  gap: 0.5rem;
+  gap: var(--sl-space-1);
+  margin-bottom: var(--sl-space-6);
+  padding: 0.25rem;
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border-faint);
+  border-radius: var(--sl-radius-md);
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
-.tabButton {
-  flex: 1;
-  padding: 1rem 1.5rem;
-  background: transparent;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  font-weight: 500;
-  color: #555555;
-  transition: all 0.3s ease;
+.tab {
+  flex-shrink: 0;
+  padding: var(--sl-space-2) var(--sl-space-5);
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-medium);
+  white-space: nowrap;
+  color: var(--sl-text-muted);
+  border-radius: var(--sl-radius-sm);
+  transition: color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
 }
 
-.tabButton:hover {
-  background: #f9fafb;
-  color: #343434;
+.tab:hover {
+  color: var(--sl-text);
 }
 
-.tabButton.active {
-  background: #25224A;
-  color: white;
+/* Spelled out against :hover so hovering a neighbour never looks selected. */
+.tabActive,
+.tabActive:hover {
+  color: var(--sl-text);
+  background-color: var(--sl-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--sl-border);
 }
 
-.loading {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 300px;
-  font-size: 1.2rem;
-  color: #555;
-}
+/* ── Content ───────────────────────────────────────────────────────────── */
 
-.tabContent {
-  background: white;
-  border-radius: 7px;
-  padding: 2rem;
-  box-shadow: 0 2px 8px rgba(106, 106, 106, 0.04);
-  margin-bottom: 2rem;
-}
-
-.tabHeader {
-  margin-bottom: 2rem;
-  border-bottom: 1px solid #e5e7eb;
-  padding-bottom: 1rem;
-}
-
-.tabHeader h2 {
-  font-size: 1.5rem;
-  color: #343434;
-  font-weight: bold;
-  margin-bottom: 0.5rem;
-}
-
-.tabHeader p {
-  color: #555;
-  font-size: 1rem;
-}
-
-.emptyState {
-  text-align: center;
-  padding: 3rem 1rem;
-}
-
-.emptyState h3 {
-  font-size: 1.3rem;
-  color: #343434;
-  margin-bottom: 0.5rem;
-  font-weight: bold;
-}
-
-.emptyState p {
-  color: #555;
-  margin-bottom: 2rem;
-  font-size: 1rem;
-}
-
-.actionButton {
-  display: inline-block;
-  padding: 10px 20px;
-  background-color: #25224A;
-  color: white;
-  text-decoration: none;
-  border-radius: 6px;
-  font-weight: 600;
-  transition: background 0.3s ease;
-}
-
-.actionButton:hover {
-  background-color: #312c69;
-}
-
-.startupsGrid {
+.grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-  gap: 4rem;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: var(--sl-space-5);
 }
 
-.interestsList {
+.list {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--sl-space-4);
 }
 
-.interestCard {
+.interest {
   display: flex;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 7px;
-  padding: 1.5rem;
-  gap: 2rem;
   align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sl-space-5);
+  flex-wrap: wrap;
+  padding: var(--sl-space-5);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
 }
 
-.startupInfo {
+.interestBody {
+  min-width: 0;
   flex: 1;
 }
 
-.startupInfo h4 {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #444444;
-  margin-bottom: 0.5rem;
+.interestTitle {
+  font-size: var(--sl-text-base);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
 }
 
-.category {
-  background-color: #e3dbfa;
-  color: #7b61ff;
-  padding: 0.2rem 0.6rem;
-  border-radius: 5px;
-  font-size: 0.8rem;
-  font-weight: 500;
-  display: inline-block;
-  margin-bottom: 0.5rem;
+.interestMeta {
+  margin-top: var(--sl-space-1);
+  font-size: var(--sl-text-xs);
+  color: var(--sl-text-muted);
 }
 
-.description {
-  font-size: 0.9rem;
-  color: #555555;
-  line-height: 1.4;
+.interestMessage {
+  margin-top: var(--sl-space-3);
+  padding: var(--sl-space-3) var(--sl-space-4);
+  max-width: 60ch;
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-secondary);
+  background-color: var(--sl-glass-faint);
+  border-left: 2px solid var(--sl-electric-500);
+  border-radius: var(--sl-radius-sm);
 }
 
-.interestInfo {
+/* ── Footer actions ────────────────────────────────────────────────────── */
+
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--sl-space-4);
+  margin-top: var(--sl-space-12);
+  padding-top: var(--sl-space-8);
+  border-top: 1px solid var(--sl-border-faint);
+}
+
+.action {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  align-items: flex-end;
-  min-width: 200px;
+  gap: var(--sl-space-2);
+  padding: var(--sl-space-5);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    transform var(--sl-duration-fast) var(--sl-ease-out);
 }
 
-.interestDate span {
-  color: #4a4a4a;
-  font-size: 0.8rem;
-  display: block;
+.action:hover {
+  border-color: var(--sl-border-strong);
+  transform: translateY(-2px);
 }
 
-.interestDate strong {
-  color: #434343;
-  font-size: 0.9rem;
+.actionTitle {
+  font-size: var(--sl-text-base);
+  font-weight: var(--sl-weight-semibold);
+  color: var(--sl-text);
 }
 
-.interestMessage span {
-  color: #4a4a4a;
-  font-size: 0.8rem;
-  display: block;
-  margin-bottom: 0.5rem;
+.actionBody {
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-muted);
 }
 
-.interestMessage p {
-  color: #555555;
-  font-size: 0.9rem;
-  font-style: italic;
-  margin: 0;
-  background: white;
-  padding: 0.5rem;
-  border-radius: 5px;
-  border-left: 3px solid #25224A;
-}
-
-.viewButton {
-  padding: 8px 16px;
-  background: white;
-  color: #25224A;
-  border: 1px solid #25224A;
-  border-radius: 6px;
-  text-decoration: none;
-  text-align: center;
-  font-weight: 500;
-  font-size: 0.9rem;
-  transition: all 0.3s ease;
-}
-
-.viewButton:hover {
-  background: #25224A;
-  color: white;
-}
-
-.seeMore {
-  text-align: center;
-  margin-top: 2rem;
-  padding-top: 2rem;
-  border-top: 1px solid #e5e7eb;
-}
-
-.seeMoreButton {
-  display: inline-block;
-  padding: 10px 20px;
-  background: white;
-  color: #25224A;
-  border: 1px solid #25224A;
-  border-radius: 6px;
-  text-decoration: none;
-  font-weight: 500;
-  transition: all 0.3s ease;
-}
-
-.seeMoreButton:hover {
-  background: #25224A;
-  color: white;
-}
-
-.actionSection {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 2rem;
-  margin-top: 2rem;
-}
-
-.actionCard {
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: 7px;
-  padding: 2rem;
-  box-shadow: 0 2px 8px rgba(106, 106, 106, 0.04);
-  text-align: center;
-}
-
-.actionCard h3 {
-  font-size: 1.2rem;
-  color: #343434;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-
-.actionCard p {
-  color: #555;
-  margin-bottom: 1.5rem;
-  line-height: 1.4;
-}
-
-/* Mobile Styles */
-@media (max-width: 768px) {
-  .container {
-    padding: 1rem;
-    margin-top: 5rem;
+@media (max-width: 720px) {
+  .body {
+    padding-top: calc(var(--sl-navbar-height) + var(--sl-space-6));
+    padding-bottom: var(--sl-space-12);
   }
 
-  .header h1 {
-    font-size: 1.75rem;
+  .tabs {
+    width: 100%;
   }
 
-  .statsSection {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-
-  .statCard {
-    padding: 1.5rem;
-  }
-
-  .statNumber {
-    font-size: 2rem;
-  }
-
-  .tabNavigation {
+  .interest {
     flex-direction: column;
-    padding: 0.5rem;
-  }
-
-  .tabButton {
-    text-align: center;
-  }
-
-  .tabContent {
-    padding: 1.5rem;
-  }
-
-  .startupsGrid {
-    grid-template-columns: 1fr;
-    gap: 2rem;
-  }
-
-  .interestCard {
-    flex-direction: column;
-    gap: 1rem;
-  }
-
-  .interestInfo {
-    align-items: stretch;
-    min-width: auto;
-  }
-
-  .actionSection {
-    grid-template-columns: 1fr;
-    gap: 1rem;
   }
 }
 
-@media (max-width: 480px) {
-  .header h1 {
-    font-size: 1.5rem;
-  }
-
-  .header p {
-    font-size: 1rem;
-  }
-
-  .tabHeader h2 {
-    font-size: 1.3rem;
-  }
-
-  .emptyState h3 {
-    font-size: 1.2rem;
-  }
-
-  .actionCard {
-    padding: 1.5rem;
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
   }
 }
