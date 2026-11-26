@@ -1,0 +1,195 @@
+/* ============================================================================
+   Team constellation
+   ----------------------------------------------------------------------------
+   Replaces the second StartLnk logo that used to sit below the navbar on the
+   auth screens — the navbar already shows the mark, so repeating it read as a
+   stutter.
+
+   What it shows: five people connecting to one startup, drawn in sequence.
+   That is the product's premise ("build the team before you build the
+   company") and it reuses the node-graph language of the logo mark, so the
+   motion is saying something rather than decorating.
+
+   Motion budget: the formation plays once on arrival, then everything settles
+   and only the centre keeps a slow breath. A looping build-up would pull the
+   eye away from the sign-in button on every cycle.
+   ========================================================================= */
+
+.wrap {
+  align-self: center;
+  width: 100%;
+  max-width: 23rem;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.svg {
+  /* Sized against viewport height, not a fixed rem: this is the tallest item
+     in the panel, so on a short window it has to give ground first. The cap
+     is on the drawing alone, so the caption below keeps the full column width
+     and stays on one line. */
+  width: 100%;
+  max-width: min(21rem, 34vh);
+  margin-inline: auto;
+  height: auto;
+  overflow: visible;
+}
+
+/* ── Links ─────────────────────────────────────────────────────────────────
+   Each line carries pathLength="1", so one dash length covers any line
+   regardless of its real geometry and every link draws at the same rate. */
+
+.link {
+  stroke: url(#slLinkGradient);
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 620ms var(--sl-ease-out) forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ── Nodes ─────────────────────────────────────────────────────────────── */
+
+.person {
+  transform-origin: center;
+  transform-box: fill-box;
+  opacity: 0;
+  animation: pop 420ms var(--sl-ease-spring) forwards;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.personDot {
+  fill: var(--sl-neutral-850);
+  stroke: var(--sl-electric-400);
+  stroke-width: 1.1;
+}
+
+.personGlyph {
+  fill: var(--sl-electric-300);
+}
+
+/* The centre is the startup: filled, and the only element that keeps moving. */
+.core {
+  transform-origin: center;
+  transform-box: fill-box;
+  opacity: 0;
+  animation: pop 520ms var(--sl-ease-spring) forwards;
+}
+
+.coreDisc {
+  fill: url(#slCoreGradient);
+}
+
+.coreRing {
+  fill: none;
+  stroke: var(--sl-signal-500);
+  stroke-width: 0.8;
+  opacity: 0.45;
+  transform-origin: center;
+  transform-box: fill-box;
+  /* Starts after the formation finishes, so the two never compete. */
+  animation: breathe 5.5s var(--sl-ease-in-out) 2.6s infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 0.12;
+  }
+}
+
+.coreGlyph {
+  fill: #fff;
+}
+
+/* ── Sequence ──────────────────────────────────────────────────────────────
+   Centre lands first, then each person arrives on the heels of their own
+   link. Delays are declared here rather than inline so the whole timeline is
+   readable in one place. */
+
+.core { animation-delay: 120ms; }
+
+.l1 { animation-delay: 480ms; }
+.l2 { animation-delay: 700ms; }
+.l3 { animation-delay: 920ms; }
+.l4 { animation-delay: 1140ms; }
+.l5 { animation-delay: 1360ms; }
+
+.p1 { animation-delay: 940ms; }
+.p2 { animation-delay: 1160ms; }
+.p3 { animation-delay: 1380ms; }
+.p4 { animation-delay: 1600ms; }
+.p5 { animation-delay: 1820ms; }
+
+/* ── Caption ───────────────────────────────────────────────────────────── */
+
+.caption {
+  margin-top: clamp(0.5rem, 1.8vh, 1.25rem);
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
+  opacity: 0;
+  animation: fade 600ms var(--sl-ease-out) 2000ms forwards;
+}
+
+@keyframes fade {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ── Reduced motion ────────────────────────────────────────────────────────
+   Nothing animates in; the finished constellation is simply present. The
+   global rule in base.css collapses durations, but these elements start at
+   opacity 0 / dashoffset 1, so they need their resting state stated outright
+   or they would never appear. */
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .person,
+  .core,
+  .caption {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+
+  .coreRing {
+    animation: none;
+  }
+}
+
+/* ── Very short windows ────────────────────────────────────────────────────
+   Below this height the caption and the panel's closing line are the first
+   things to go: the headline and the three points carry the message, and the
+   sign-in button must never sit below the fold. */
+
+@media (max-height: 700px) {
+  .caption {
+    display: none;
+  }
+}

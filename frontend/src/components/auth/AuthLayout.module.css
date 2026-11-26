@@ -1,0 +1,388 @@
+/* ============================================================================
+   Auth layout — shared by Login and Signup
+   ----------------------------------------------------------------------------
+   Replaces two things:
+     • public/login-banner.png (825 KB) — a poster with the headline baked into
+       the bitmap, so its type could never match the rest of the product and it
+       could not reflow on a phone.
+     • public/bs2.mp4 on the signup screen — an autoplaying video behind a form.
+   The panel below is markup, so the type is the system's, it reflows, and it
+   costs no request.
+
+   It also replaces the inline <style> blocks the two pages used to inject,
+   which carried roughly twenty `!important` declarations between them.
+   ========================================================================= */
+
+.shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  /* An auto row is content-sized, so with only `min-height` on the container
+     the panel stopped short of the viewport bottom on shorter pages. 1fr makes
+     the row fill the shell. */
+  grid-template-rows: 1fr;
+  background-color: var(--sl-bg);
+}
+
+/* ── Brand panel ───────────────────────────────────────────────────────── */
+
+.panel {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  /* Centred as one group rather than spread with `space-between`, which left
+     dead gaps between the drawing, the headline and the closing line and made
+     the three read as unrelated blocks. */
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  /* Every vertical measure here is viewport-relative. With fixed rem spacing
+     the panel had a ~890px intrinsic height, so any window shorter than that
+     put a scrollbar on the sign-in page. */
+  gap: clamp(1rem, 3.5vh, 2.75rem);
+  padding-block: calc(var(--sl-navbar-height) + clamp(0.75rem, 3vh, 3rem))
+    clamp(0.75rem, 3vh, 3rem);
+  padding-inline: var(--sl-space-16);
+  overflow: hidden;
+  border-right: 1px solid var(--sl-border-faint);
+}
+
+.panelBackdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--sl-surface);
+}
+
+.panelBackdrop::before {
+  content: "";
+  position: absolute;
+  top: -25%;
+  left: -20%;
+  width: 55rem;
+  height: 55rem;
+  background-image: radial-gradient(
+    circle at center,
+    rgba(94, 97, 255, 0.26),
+    transparent 65%
+  );
+}
+
+.panelBackdrop::after {
+  content: "";
+  position: absolute;
+  bottom: -35%;
+  right: -25%;
+  width: 45rem;
+  height: 45rem;
+  background-image: radial-gradient(
+    circle at center,
+    rgba(34, 211, 238, 0.16),
+    transparent 62%
+  );
+}
+
+.panelGrid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.5;
+  background-image: linear-gradient(
+      var(--sl-border-faint) 1px,
+      transparent 1px
+    ),
+    linear-gradient(90deg, var(--sl-border-faint) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 40% 40%, #000, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 70% at 40% 40%, #000, transparent 75%);
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(0.75rem, 2.2vh, 1.5rem);
+  min-height: 0;
+}
+
+.panelTitle {
+  max-width: 20ch;
+  margin-inline: auto;
+  /* Evens out the line lengths instead of leaving a single orphaned word on
+     the last line. Browsers without support just wrap normally. */
+  text-wrap: balance;
+  /* Tracks the shorter viewport dimension, so a wide-but-short laptop window
+     doesn't get a headline sized off its width alone. */
+  font-size: clamp(1.625rem, min(3vw, 4.6vh), var(--sl-text-4xl));
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+}
+
+.panelPoints {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.5rem, 1.6vh, 1rem);
+  /* The block is centred, but the sentences inside stay left-aligned: each
+     one runs to two lines, and centred wrapped text with a leading rule in
+     front of it is hard to scan. */
+  width: fit-content;
+  max-width: 38ch;
+  margin-inline: auto;
+  text-align: left;
+}
+
+.panelPoint {
+  display: flex;
+  gap: var(--sl-space-4);
+  font-size: clamp(var(--sl-text-sm), 1.9vh, var(--sl-text-md));
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-secondary);
+}
+
+.panelPoint::before {
+  content: "";
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1px;
+  margin-top: 0.8em;
+  background-color: var(--sl-signal-500);
+}
+
+.panelFoot {
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
+}
+
+/* ── Form side ─────────────────────────────────────────────────────────── */
+
+.formSide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: calc(var(--sl-navbar-height) + clamp(1rem, 3vh, 2.5rem))
+    clamp(1rem, 3vh, 3rem);
+  padding-inline: var(--sl-gutter);
+  /* If a very short window or large text zoom ever outgrows the column, the
+     form scrolls inside itself rather than scrolling the whole page. */
+  overflow-y: auto;
+}
+
+.form {
+  width: 100%;
+  max-width: 24rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  font-size: var(--sl-text-3xl);
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+}
+
+.subtitle {
+  margin-top: var(--sl-space-3);
+  font-size: var(--sl-text-md);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-secondary);
+}
+
+.content {
+  margin-top: var(--sl-space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-5);
+}
+
+.alt {
+  margin-top: var(--sl-space-8);
+  padding-top: var(--sl-space-6);
+  border-top: 1px solid var(--sl-border-faint);
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
+  text-align: center;
+}
+
+.altLink {
+  color: var(--sl-electric-300);
+  font-weight: var(--sl-weight-semibold);
+  border-radius: var(--sl-radius-xs);
+  transition: color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.altLink:hover {
+  color: var(--sl-electric-400);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── Google button ─────────────────────────────────────────────────────────
+   Not the shared Button primitive: Google's brand guidelines require their
+   mark on a neutral surface, and the primitive's variants would fight that. */
+
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sl-space-3);
+  width: 100%;
+  height: 3rem;
+  font-size: var(--sl-text-base);
+  font-weight: var(--sl-weight-semibold);
+  color: var(--sl-text);
+  background-color: var(--sl-surface-raised);
+  border: 1px solid var(--sl-border-strong);
+  border-radius: var(--sl-radius-md);
+  transition: background-color var(--sl-duration-fast) var(--sl-ease-out),
+    border-color var(--sl-duration-fast) var(--sl-ease-out),
+    transform var(--sl-duration-instant) var(--sl-ease-out);
+}
+
+.google:hover:not(:disabled) {
+  background-color: var(--sl-surface-overlay);
+  border-color: var(--sl-border-electric);
+}
+
+.google:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.google:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-focus-ring);
+}
+
+.google:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.googleIcon {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+.terms {
+  font-size: var(--sl-text-xs);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-muted);
+  text-align: center;
+}
+
+.terms a {
+  color: var(--sl-text-tertiary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.terms a:hover {
+  color: var(--sl-text);
+}
+
+/* ── Busy overlay ──────────────────────────────────────────────────────── */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--sl-z-modal);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sl-space-5);
+  background-color: rgba(10, 9, 24, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.overlaySpinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--sl-border-strong);
+  border-top-color: var(--sl-electric-400);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+.overlayText {
+  font-size: var(--sl-text-base);
+  font-weight: var(--sl-weight-medium);
+  color: var(--sl-text-secondary);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────────
+   The brand panel is supporting material, so below the split breakpoint it is
+   removed outright rather than stacked above the form — nobody should have to
+   scroll past a poster to reach the sign-in button. */
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    display: none;
+  }
+
+  .formSide {
+    padding-top: calc(var(--sl-navbar-height) + var(--sl-space-12));
+  }
+}
+
+@media (max-width: 1200px) {
+  .panel {
+    padding-inline: var(--sl-space-10);
+  }
+}
+
+/* ── Email form support ────────────────────────────────────────────────────
+   Unused while sign-in is Google-only, but kept here so the commented-out
+   email/password blocks in Login and Signup can be restored by deleting their
+   comment markers, with no styling work needed. */
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-4);
+  font-size: var(--sl-text-xs);
+  color: var(--sl-text-muted);
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background-color: var(--sl-border);
+}
+
+.forgot {
+  align-self: flex-end;
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-tertiary);
+  border-radius: var(--sl-radius-xs);
+  transition: color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.forgot:hover {
+  color: var(--sl-electric-300);
+}
+
+@media (max-height: 700px) {
+  .panelFoot {
+    display: none;
+  }
+}

@@ -1,0 +1,146 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-6);
+}
+
+/* The username field shows the handle as it will appear, so people understand
+   what they are choosing before they commit to it. */
+.prefix {
+  color: var(--sl-text-muted);
+  font-size: var(--sl-text-base);
+  user-select: none;
+}
+
+.checking {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+  font-size: var(--sl-text-xs);
+  color: var(--sl-text-muted);
+}
+
+.spinner {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1.5px solid var(--sl-border-strong);
+  border-top-color: var(--sl-electric-400);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── Role picker ───────────────────────────────────────────────────────── */
+
+.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--sl-space-4);
+}
+
+.role {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-3);
+  padding: var(--sl-space-6);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.role:hover {
+  border-color: var(--sl-border-strong);
+  background-color: var(--sl-surface-raised);
+}
+
+.roleInput {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.roleInput:focus-visible + .roleIcon {
+  box-shadow: var(--sl-focus-ring);
+}
+
+/* Matches the OptionCard treatment: a box-shadow ring instead of a thicker
+   border, so picking a role doesn't nudge the layout. */
+.roleSelected {
+  border-color: var(--sl-electric-500);
+  background-color: var(--sl-electric-tint);
+  box-shadow: 0 0 0 1px var(--sl-electric-500),
+    0 10px 28px -12px rgba(94, 97, 255, 0.7);
+}
+
+/* `.role:hover` outranks `.roleSelected`, so the selected card was dropping
+   back to the plain hover surface under the pointer. */
+.roleSelected:hover {
+  border-color: var(--sl-electric-400);
+  background-color: rgba(94, 97, 255, 0.22);
+}
+
+.roleIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--sl-text-tertiary);
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  transition: color var(--sl-duration-fast) var(--sl-ease-out),
+    border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.roleIcon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.roleSelected .roleIcon {
+  color: var(--sl-electric-300);
+  background-color: var(--sl-electric-tint);
+  border-color: var(--sl-border-electric);
+}
+
+.roleLabel {
+  font-size: var(--sl-text-lg);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+}
+
+.roleDesc {
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-muted);
+}
+
+.roleNote {
+  margin-top: var(--sl-space-5);
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
+}
+
+.formError {
+  margin-top: var(--sl-space-5);
+  padding: var(--sl-space-4);
+  font-size: var(--sl-text-sm);
+  color: var(--sl-danger-400);
+  background-color: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: var(--sl-radius-md);
+}
