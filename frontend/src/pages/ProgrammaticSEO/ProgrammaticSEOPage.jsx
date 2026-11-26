@@ -17,6 +17,11 @@
 import React from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
 import SEOHead from '../../components/SEOHead/SEOHead';
+import { Navbar } from '../../components/Navbar/Navbar';
+import { Footer } from '../../components/Footer/Footer';
+import { Button, Container } from '../../components/ui';
+import useDarkSurface from '../../hooks/useDarkSurface';
+import styles from './ProgrammaticSEOPage.module.css';
 
 const SITE_URL = 'https://startlnk.xyz';
 
@@ -137,130 +142,10 @@ const TYPE_LABELS = {
   opportunities: { label: 'Opportunities', color: '#dc2626' },
 };
 
-const PAGE_STYLES = {
-  wrapper: {
-    minHeight: '100vh',
-    background: '#f8fafc',
-    fontFamily: "'Inter', system-ui, sans-serif",
-  },
-  hero: {
-    background: 'linear-gradient(135deg, #1e1b4b 0%, #25224A 60%, #312e81 100%)',
-    color: '#fff',
-    padding: '3rem 2rem 2.5rem',
-    textAlign: 'center',
-  },
-  badge: {
-    display: 'inline-block',
-    padding: '0.3rem 1rem',
-    borderRadius: '999px',
-    fontSize: '0.78rem',
-    fontWeight: 700,
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-    marginBottom: '1rem',
-    background: 'rgba(255,255,255,0.12)',
-    border: '1px solid rgba(255,255,255,0.2)',
-  },
-  h1: {
-    fontSize: 'clamp(1.6rem, 4vw, 2.5rem)',
-    fontWeight: 800,
-    margin: '0 0 0.75rem',
-    lineHeight: 1.2,
-  },
-  desc: {
-    fontSize: '1.05rem',
-    opacity: 0.85,
-    maxWidth: '600px',
-    margin: '0 auto 1.5rem',
-  },
-  ctaRow: {
-    display: 'flex',
-    gap: '1rem',
-    justifyContent: 'center',
-    flexWrap: 'wrap',
-  },
-  ctaPrimary: {
-    padding: '0.7rem 1.8rem',
-    borderRadius: '8px',
-    fontWeight: 700,
-    fontSize: '0.95rem',
-    background: '#fff',
-    color: '#25224A',
-    border: 'none',
-    cursor: 'pointer',
-    textDecoration: 'none',
-    display: 'inline-block',
-  },
-  ctaSecondary: {
-    padding: '0.7rem 1.8rem',
-    borderRadius: '8px',
-    fontWeight: 700,
-    fontSize: '0.95rem',
-    background: 'transparent',
-    color: '#fff',
-    border: '2px solid rgba(255,255,255,0.4)',
-    textDecoration: 'none',
-    display: 'inline-block',
-  },
-  content: {
-    maxWidth: '1100px',
-    margin: '2.5rem auto',
-    padding: '0 1.5rem',
-  },
-  sectionTitle: {
-    fontSize: '1.25rem',
-    fontWeight: 700,
-    color: '#1e1b4b',
-    marginBottom: '1.25rem',
-  },
-  relatedGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
-    gap: '1rem',
-    marginBottom: '2.5rem',
-  },
-  relatedCard: {
-    background: '#fff',
-    border: '1px solid #e2e8f0',
-    borderRadius: '10px',
-    padding: '1rem 1.25rem',
-    textDecoration: 'none',
-    color: '#25224A',
-    fontWeight: 600,
-    fontSize: '0.9rem',
-    display: 'block',
-    transition: 'border-color 0.2s, box-shadow 0.2s',
-  },
-  faqSection: {
-    background: '#fff',
-    borderRadius: '12px',
-    padding: '1.5rem',
-    border: '1px solid #e2e8f0',
-    marginBottom: '2rem',
-  },
-  faqQ: {
-    fontWeight: 700,
-    color: '#25224A',
-    marginBottom: '0.35rem',
-    fontSize: '0.97rem',
-  },
-  faqA: {
-    color: '#475569',
-    fontSize: '0.9rem',
-    marginBottom: '1.25rem',
-    lineHeight: 1.6,
-  },
-  cta2: {
-    background: 'linear-gradient(135deg, #25224A, #312e81)',
-    borderRadius: '14px',
-    padding: '2rem',
-    textAlign: 'center',
-    color: '#fff',
-    marginBottom: '2rem',
-  },
-};
 
 export default function ProgrammaticSEOPage() {
+  useDarkSurface();
+
   const { param } = useParams();
   const location = useLocation();
 
@@ -299,7 +184,7 @@ export default function ProgrammaticSEOPage() {
   ];
 
   return (
-    <div style={PAGE_STYLES.wrapper}>
+    <div className={styles.page}>
       <SEOHead
         title={seo.title}
         description={seo.description}
@@ -309,74 +194,76 @@ export default function ProgrammaticSEOPage() {
         twitter={seo.twitter}
         schema={seo.schema}
       />
+      <Navbar />
 
-      {/* Hero */}
-      <div style={PAGE_STYLES.hero}>
-        <span style={PAGE_STYLES.badge}>{typeInfo.label}</span>
-        <h1 style={PAGE_STYLES.h1}>{paramLabel} {typeInfo.label}</h1>
-        <p style={PAGE_STYLES.desc}>{seo.description}</p>
-        <div style={PAGE_STYLES.ctaRow}>
-          <Link to="/signup" style={PAGE_STYLES.ctaPrimary}>
-            Get Started Free
-          </Link>
-          <Link
-            to={pageType === 'startups' ? '/marketplace' : '/collaboration'}
-            style={PAGE_STYLES.ctaSecondary}
-          >
-            Browse {typeInfo.label}
-          </Link>
-        </div>
-      </div>
-
-      <div style={PAGE_STYLES.content}>
-
-        {/* Internal Linking — Only whitelisted related roles */}
-        {relatedRoles.length > 0 && (
-          <>
-            <h2 style={PAGE_STYLES.sectionTitle}>
-              Explore More {typeInfo.label}
-            </h2>
-            <div style={PAGE_STYLES.relatedGrid}>
-              {relatedRoles.map(role => (
-                <Link
-                  key={role}
-                  to={`/${pageType}/${role}`}
-                  style={PAGE_STYLES.relatedCard}
-                >
-                  {slugToLabel(role)} →
-                </Link>
-              ))}
+      <main className={styles.main}>
+        <header className={styles.hero}>
+          <Container>
+            <span className={styles.badge}>{typeInfo.label}</span>
+            <h1 className={styles.title}>
+              {paramLabel} {typeInfo.label}
+            </h1>
+            <p className={styles.lede}>{seo.description}</p>
+            <div className={styles.ctaRow}>
+              <Button to="/signup" size="lg">
+                Get started free
+              </Button>
+              <Button
+                to={pageType === 'startups' ? '/marketplace' : '/collaboration'}
+                variant="secondary"
+                size="lg"
+              >
+                Browse {typeInfo.label.toLowerCase()}
+              </Button>
             </div>
-          </>
-        )}
+          </Container>
+        </header>
 
-        {/* FAQ Section — boosts FAQPage schema + long-tail */}
-        <div style={PAGE_STYLES.faqSection}>
-          <h2 style={PAGE_STYLES.sectionTitle}>
-            Frequently Asked Questions
-          </h2>
-          {faqs.map((faq, i) => (
-            <div key={i}>
-              <p style={PAGE_STYLES.faqQ}>{faq.q}</p>
-              <p style={PAGE_STYLES.faqA}>{faq.a}</p>
-            </div>
-          ))}
-        </div>
+        <Container>
+          <div className={styles.content}>
+            {relatedRoles.length > 0 && (
+              <section className={styles.section}>
+                <h2 className={styles.sectionTitle}>More {typeInfo.label.toLowerCase()}</h2>
+                <div className={styles.relatedGrid}>
+                  {relatedRoles.map((role) => (
+                    <Link key={role} to={`/${pageType}/${role}`} className={styles.related}>
+                      <span>{slugToLabel(role)}</span>
+                      <span className={styles.relatedArrow} aria-hidden="true">→</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
 
-        {/* Bottom CTA */}
-        <div style={PAGE_STYLES.cta2}>
-          <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.4rem', fontWeight: 800 }}>
-            Ready to Join the Startup Ecosystem?
-          </h2>
-          <p style={{ opacity: 0.85, marginBottom: '1.25rem' }}>
-            Thousands of founders, developers, and innovators are already building on StartLnk.
-          </p>
-          <Link to="/signup" style={PAGE_STYLES.ctaPrimary}>
-            Create Your Free Account
-          </Link>
-        </div>
+            <section className={styles.section}>
+              <h2 className={styles.sectionTitle}>Common questions</h2>
+              <div className={styles.faqList}>
+                {faqs.map((faq, i) => (
+                  <div key={i}>
+                    <p className={styles.faqQ}>{faq.q}</p>
+                    <p className={styles.faqA}>{faq.a}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
 
-      </div>
+            <section className={styles.section}>
+              <div className={styles.closing}>
+                <h2 className={styles.closingTitle}>Ready to start building?</h2>
+                <p className={styles.closingText}>
+                  Founders, engineers and students across Pakistan are already
+                  finding each other on StartLnk.
+                </p>
+                <Button to="/signup" size="lg">
+                  Create your free account
+                </Button>
+              </div>
+            </section>
+          </div>
+        </Container>
+      </main>
+
+      <Footer />
     </div>
   );
 }

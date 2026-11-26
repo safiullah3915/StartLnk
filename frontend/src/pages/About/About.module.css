@@ -1,241 +1,124 @@
-.aboutContainer {
-  min-height: 100vh;
-  background-color: #ffffff;
+/* ============================================================================
+   About
+   ----------------------------------------------------------------------------
+   The three values are deliberately NOT three floating cards. Identical
+   rounded cards with the same shadow are the most templated shape available,
+   and these three items are parallel rather than separate — so they read as
+   one panel divided into three columns, which is also what they are.
+   ========================================================================= */
+
+.values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: var(--sl-space-16);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  background-color: var(--sl-surface);
+  overflow: hidden;
+}
+
+.value {
   display: flex;
   flex-direction: column;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #2D3748;
+  gap: var(--sl-space-4);
+  padding: var(--sl-space-8);
+  border-left: 1px solid var(--sl-border-faint);
 }
 
-/* Header Styles */
-.header {
-  background-color: #25224A;
-  color: #ffffff;
-  padding: 2rem 4rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.value:first-child {
+  border-left: none;
 }
 
-.headerContent {
-  max-width: 1200px;
-  margin: 0 auto;
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: var(--sl-electric-300);
+  background-color: rgba(94, 97, 255, 0.12);
+  border: 1px solid var(--sl-border-electric);
+  border-radius: var(--sl-radius-md);
+}
+
+.icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.valueTitle {
+  font-size: var(--sl-text-xl);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+}
+
+.valueText {
+  font-size: var(--sl-text-base);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-muted);
+}
+
+/* ── Closing ───────────────────────────────────────────────────────────── */
+
+.closing {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--sl-space-8);
+  margin-bottom: var(--sl-space-24);
+  padding-top: var(--sl-space-10);
+  border-top: 1px solid var(--sl-border-faint);
 }
 
-.backButton {
-  background: rgba(255, 255, 255, 0.15);
-  border: none;
-  color: #ffffff;
-  padding: 0.6rem 1.2rem;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  cursor: pointer;
+.closingText {
+  font-size: var(--sl-text-xl);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+  max-width: 32ch;
+}
+
+.closingActions {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  transition: background 0.2s ease;
+  gap: var(--sl-space-3);
+  flex-shrink: 0;
 }
 
-.backButton:hover {
-  background: rgba(255, 255, 255, 0.25);
-}
-
-.titleGroup {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.infoIcon {
-  width: 32px;
-  height: 32px;
-  background: #4A5568;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.2rem;
-  font-weight: bold;
-}
-
-.headerTitle {
-  font-size: 1.5rem;
-  font-weight: 800;
-  margin: 0;
-  letter-spacing: -0.5px;
-}
-
-.headerSpacer {
-  width: 140px; /* To balance the back button */
-}
-
-/* Main Content Styles */
-.main {
-  flex: 1;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 5rem 2rem;
-  text-align: center;
-}
-
-.heroSection {
-  margin-bottom: 5rem;
-}
-
-.heroTitle {
-  font-size: 2.4rem;
-  font-weight: 800;
-  color: #1a1a1a;
-  margin-bottom: 1.5rem;
-  letter-spacing: -1px;
-}
-
-.heroDescription {
-  font-size: 1.15rem;
-  line-height: 1.6;
-  color: #4A5568;
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-/* Cards Grid */
-.cardsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 2rem;
-  margin-top: 2rem;
-}
-
-.card {
-  background: #f8fafc;
-  padding: 2.5rem 2rem;
-  border-radius: 24px;
-  text-align: left;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  border: 1px solid #edf2f7;
-}
-
-.card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.05);
-}
-
-.cardIconWrapper {
-  width: 48px;
-  height: 48px;
-  background: #ffffff;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
-  color: #6366f1;
-}
-
-.cardIcon {
-  width: 24px;
-  height: 24px;
-}
-
-.cardTitle {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1a1a1a;
-  margin-bottom: 0.75rem;
-}
-
-.cardText {
-  font-size: 1rem;
-  line-height: 1.5;
-  color: #718096;
-}
-
-/* Footer Styles */
-.footer {
-  padding: 3rem 2rem;
-  border-top: 1px solid #edf2f7;
-  text-align: center;
-}
-
-.copyright {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #a0aec0;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-}
-
-/* Responsive */
-@media (max-width: 900px) {
-  .cardsGrid {
+@media (max-width: 880px) {
+  .values {
     grid-template-columns: 1fr;
-    max-width: 400px;
-    margin-left: auto;
-    margin-right: auto;
   }
-  
-  .header {
-    padding: 1.5rem 2rem;
+
+  /* With one column the divider has to move to the top edge. */
+  .value {
+    border-left: none;
+    border-top: 1px solid var(--sl-border-faint);
   }
-  
-  .heroTitle {
-    font-size: 1.8rem;
+
+  .value:first-child {
+    border-top: none;
   }
-  
-  .headerSpacer {
-    display: none;
+
+  .closing {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sl-space-6);
   }
 }
 
-@media (max-width: 600px) {
-  .header {
-    padding: 1rem;
+@media (max-width: 560px) {
+  .values {
+    margin-block: var(--sl-space-10);
   }
 
-  .headerContent {
-    justify-content: center;
-    position: relative;
-    min-height: 40px;
+  .value {
+    padding: var(--sl-space-6);
   }
 
-  .backText {
-    display: none;
-  }
-
-  .backButton {
-    position: absolute;
-    left: 0;
-    padding: 0.6rem;
-    width: 36px;
-    height: 36px;
-    justify-content: center;
-    background: transparent;
-  }
-
-  .arrow {
-    font-size: 1.5rem;
-  }
-
-  .titleGroup {
-    gap: 0.5rem;
-  }
-
-  .headerTitle {
-    font-size: 1.1rem;
-  }
-
-  .infoIcon {
-    width: 24px;
-    height: 24px;
-    font-size: 0.9rem;
-    border-radius: 6px;
-  }
-  
-  .heroTitle {
-    font-size: 1.5rem;
+  .closingActions {
+    width: 100%;
+    flex-direction: column;
   }
 }

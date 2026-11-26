@@ -1,198 +1,146 @@
-/* Same visual language as About & Contact */
+/* ============================================================================
+   FAQ
+   ----------------------------------------------------------------------------
+   Built on <details>/<summary> rather than a React-controlled accordion:
+   keyboard support, the open/closed state and in-page find-on-page all come
+   from the browser, and the answers stay in the DOM for search engines even
+   while collapsed. The previous version rendered every answer open in a flat
+   list of cards.
+   ========================================================================= */
 
-.faqContainer {
-  min-height: 100vh;
-  background-color: #ffffff;
-  display: flex;
-  flex-direction: column;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #2D3748;
+.list {
+  margin-block: var(--sl-space-16) var(--sl-space-12);
+  border-top: 1px solid var(--sl-border-faint);
 }
 
-/* ── Header ── */
-.header {
-  background-color: #25224A;
-  color: #ffffff;
-  padding: 2rem 4rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.item {
+  border-bottom: 1px solid var(--sl-border-faint);
 }
 
-.headerContent {
-  max-width: 1200px;
-  margin: 0 auto;
+.question {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.backButton {
-  background: rgba(255, 255, 255, 0.15);
-  border: none;
-  color: #ffffff;
-  padding: 0.6rem 1.2rem;
-  border-radius: 8px;
-  font-size: 0.85rem;
-  font-weight: 700;
+  gap: var(--sl-space-6);
+  padding: var(--sl-space-6) 0;
+  font-size: var(--sl-text-lg);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
   cursor: pointer;
+  list-style: none;
+  transition: color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+/* Safari renders a disclosure triangle unless this is removed explicitly. */
+.question::-webkit-details-marker {
+  display: none;
+}
+
+.question:hover {
+  color: var(--sl-electric-300);
+}
+
+.question:focus-visible {
+  outline: 2px solid var(--sl-electric-400);
+  outline-offset: 4px;
+  border-radius: var(--sl-radius-xs);
+}
+
+/* A plus that becomes a minus — the state is carried by the glyph itself
+   rather than by a rotating chevron. */
+.sign {
+  position: relative;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-xs);
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.sign::before,
+.sign::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  background-color: currentColor;
+  transform: translate(-50%, -50%);
+  transition: opacity var(--sl-duration-fast) var(--sl-ease-out),
+    transform var(--sl-duration-base) var(--sl-ease-out);
+}
+
+.sign::before {
+  width: 0.625rem;
+  height: 1.5px;
+}
+
+.sign::after {
+  width: 1.5px;
+  height: 0.625rem;
+}
+
+.item[open] .sign {
+  border-color: var(--sl-border-electric);
+  background-color: rgba(94, 97, 255, 0.12);
+}
+
+.item[open] .sign::after {
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.answer {
+  padding-bottom: var(--sl-space-6);
+  max-width: var(--sl-measure-wide);
+  font-size: var(--sl-text-md);
+  line-height: var(--sl-leading-relaxed);
+  color: var(--sl-text-secondary);
+  animation: reveal var(--sl-duration-base) var(--sl-ease-out);
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ── Still stuck ───────────────────────────────────────────────────────── */
+
+.more {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  transition: background 0.2s ease;
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: var(--sl-space-6);
+  margin-bottom: var(--sl-space-24);
+  padding: var(--sl-space-6);
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border-faint);
+  border-radius: var(--sl-radius-lg);
 }
 
-.backButton:hover {
-  background: rgba(255, 255, 255, 0.25);
+.moreText {
+  font-size: var(--sl-text-base);
+  color: var(--sl-text-secondary);
 }
 
-.titleGroup {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.infoIcon {
-  width: 32px;
-  height: 32px;
-  min-width: 32px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.1rem;
-  font-weight: 900;
-  color: #ffffff;
-}
-
-.headerTitle {
-  font-size: 1.5rem;
-  font-weight: 800;
-  margin: 0;
-  letter-spacing: -0.5px;
-  white-space: nowrap;
-}
-
-.headerSpacer {
-  width: 140px;
-}
-
-/* ── Main ── */
-.main {
-  flex: 1;
-  max-width: 780px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 4rem 2rem;
-  box-sizing: border-box;
-}
-
-/* ── FAQ Cards ── */
-.faqList {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.faqCard {
-  background: #f8fafc;
-  border: 1px solid #edf2f7;
-  border-radius: 20px;
-  padding: 2rem 2.5rem;
-  transition: box-shadow 0.25s ease, transform 0.25s ease;
-}
-
-.faqCard:hover {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
-  transform: translateY(-3px);
-}
-
-.faqQuestion {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #1a1a1a;
-  margin: 0 0 0.85rem 0;
-  line-height: 1.3;
-}
-
-.faqAnswer {
-  font-size: 1rem;
-  line-height: 1.65;
-  color: #718096;
-  margin: 0;
-}
-
-/* ── Footer ── */
-.footer {
-  padding: 3rem 2rem;
-  border-top: 1px solid #edf2f7;
-  text-align: center;
-}
-
-.copyright {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #a0aec0;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-}
-
-/* ── Responsive ── */
-@media (max-width: 600px) {
-  .header {
-    padding: 1rem;
+@media (max-width: 640px) {
+  .list {
+    margin-block: var(--sl-space-10) var(--sl-space-8);
   }
 
-  .headerContent {
-    justify-content: center;
-    position: relative;
-    min-height: 40px;
+  .question {
+    font-size: var(--sl-text-md);
+    gap: var(--sl-space-4);
   }
 
-  .backText {
-    display: none;
-  }
-
-  .backButton {
-    position: absolute;
-    left: 0;
-    padding: 0.6rem;
-    width: 36px;
-    height: 36px;
-    justify-content: center;
-    background: transparent;
-  }
-
-  .arrow {
-    font-size: 1.5rem;
-  }
-
-  .titleGroup {
-    gap: 0.5rem;
-  }
-
-  .headerTitle {
-    font-size: 1rem;
-  }
-
-  .infoIcon {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    font-size: 0.85rem;
-    border-radius: 6px;
-  }
-
-  .headerSpacer {
-    display: none;
-  }
-
-  .faqCard {
-    padding: 1.5rem;
-    border-radius: 14px;
-  }
-
-  .faqQuestion {
-    font-size: 1.05rem;
+  .more {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sl-space-4);
+    margin-bottom: var(--sl-space-16);
   }
 }
