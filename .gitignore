@@ -160,3 +160,9 @@ deployment/config
 # Allow Markdown files in deployment/ directory
 !deployment/
 !deployment/**/*.md
+
+# Generated ML datasets. two_tower_dataset.csv alone was 30 MB — the bulk of
+# the repository — and it is produced by `manage.py generate_two_tower_dataset`
+# rather than authored, so it does not belong in version control.
+backend/two_tower_dataset.csv
+backend/*_dataset.csv
