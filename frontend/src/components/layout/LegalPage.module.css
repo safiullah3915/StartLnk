@@ -1,0 +1,96 @@
+/* ============================================================================
+   LegalPage
+   ----------------------------------------------------------------------------
+   Privacy and Terms are structurally identical — six numbered clauses each —
+   so they share one component. The numbering here is content, not decoration:
+   these are numbered clauses people cite by number, which is why the markers
+   are rendered rather than being a styling flourish.
+   ========================================================================= */
+
+.sections {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--sl-space-16) var(--sl-space-24);
+}
+
+.section {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 0 var(--sl-space-4);
+  padding-block: var(--sl-space-8);
+  border-top: 1px solid var(--sl-border-faint);
+}
+
+.section:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.number {
+  grid-row: span 2;
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.9;
+  color: var(--sl-text-muted);
+}
+
+.title {
+  font-size: var(--sl-text-xl);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+  /* Offsets the clause against its number's baseline. */
+  scroll-margin-top: calc(var(--sl-navbar-height) + var(--sl-space-6));
+}
+
+.content {
+  margin-top: var(--sl-space-3);
+  font-size: var(--sl-text-md);
+  line-height: var(--sl-leading-relaxed);
+  color: var(--sl-text-secondary);
+}
+
+.content a {
+  color: var(--sl-electric-300);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.content a:hover {
+  color: var(--sl-electric-400);
+}
+
+.footNote {
+  margin-top: var(--sl-space-12);
+  padding: var(--sl-space-6);
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-muted);
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border-faint);
+  border-radius: var(--sl-radius-md);
+}
+
+.footNote a {
+  color: var(--sl-electric-300);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .sections {
+    padding-block: var(--sl-space-10) var(--sl-space-16);
+  }
+
+  /* The number moves above the clause rather than squeezing the measure. */
+  .section {
+    grid-template-columns: 1fr;
+    gap: var(--sl-space-2);
+  }
+
+  .number {
+    grid-row: auto;
+    line-height: 1.4;
+  }
+}
