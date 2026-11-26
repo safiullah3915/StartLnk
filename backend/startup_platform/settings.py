@@ -225,18 +225,46 @@ X_FRAME_OPTIONS = 'DENY'
 RATELIMIT_ENABLE = True
 RATELIMIT_USE_CACHE = 'default'
 
-# ── Reverse proxy IP forwarding ──────────────────────────────────────────────
-# REMOTE_ADDR is empty when Gunicorn runs via Unix socket (Nginx → Gunicorn).
-# django-ratelimit reads REMOTE_ADDR by default → raises ImproperlyConfigured.
-# Fix: tell ratelimit to read HTTP_X_REAL_IP instead, which Nginx sets to
-# $remote_addr (the actual client IP connecting to Nginx). This header is
-# set by our own Nginx and cannot be spoofed by the client.
-RATELIMIT_IP_META_KEY = 'HTTP_X_REAL_IP'
+# ── Reverse proxy trust ──────────────────────────────────────────────────────
+# Whether this process sits behind our Nginx reverse proxy.
+#
+# It decides whether the X-Forwarded-* / X-Real-IP headers can be believed.
+# Those headers are only trustworthy because our own Nginx OVERWRITES them on
+# every proxied request (see nginx/startlnk.conf). A client talking to the app
+# directly can set them to anything, so trusting them without a proxy in front
+# is a security hole, not a convenience.
+#
+# Defaults to the opposite of DEBUG: local `runserver` is direct, deployments
+# are proxied. Override explicitly if your setup differs.
+BEHIND_PROXY = config('BEHIND_PROXY', default=not DEBUG, cast=bool)
+
+# ── Rate limiting: where to read the client IP ───────────────────────────────
+# Behind Nginx, REMOTE_ADDR is empty (Gunicorn is reached over a Unix socket),
+# so django-ratelimit must read Nginx's X-Real-IP instead — it is set to
+# $remote_addr, the real client IP, and overwritten on every request.
+#
+# Running directly (`manage.py runserver`), nothing sets that header and
+# django-ratelimit raises ImproperlyConfigured rather than falling back, which
+# turns every rate-limited view — including login and signup — into a 500.
+# REMOTE_ADDR is populated in that case, so use it.
+#
+# Deliberately NOT "use the header if present, else REMOTE_ADDR": that trusts
+# a client-supplied header whenever it appears, letting anyone rotate
+# X-Real-IP to bypass rate limiting entirely on the auth endpoints.
+if BEHIND_PROXY:
+    RATELIMIT_IP_META_KEY = 'HTTP_X_REAL_IP'
+else:
+    RATELIMIT_IP_META_KEY = 'REMOTE_ADDR'
 
 # ── HTTPS / proxy trust settings ─────────────────────────────────────────────
-# Tell Django to trust X-Forwarded-Proto from Nginx to detect HTTPS correctly.
-# Required for secure cookies, CSRF, and redirects to work behind the proxy.
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# Trust X-Forwarded-Proto from Nginx so Django detects HTTPS correctly, which
+# secure cookies, CSRF and redirects all depend on.
+#
+# Only when actually proxied: without Nginx overwriting it, a client could send
+# X-Forwarded-Proto: https over plain HTTP and have Django treat the connection
+# as secure.
+if BEHIND_PROXY:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # Do NOT trust X-Forwarded-Host — prevents host header injection attacks.
 # Django should always read the Host header directly from Nginx.
