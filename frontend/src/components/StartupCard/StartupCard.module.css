@@ -1,0 +1,251 @@
+/* ============================================================================
+   StartupCard
+   ----------------------------------------------------------------------------
+   One card for both listing kinds. CollaborationCard and MarketPlaceCard were
+   structurally identical — icon, title, founder, tag, description, three
+   stats — and differed only in which three stats they showed and whether a
+   match badge appeared. They were maintained as two components with two
+   stylesheets, which is how they drifted apart.
+
+   The stats are passed in as data, so a third listing kind needs no new card.
+   ========================================================================= */
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Grid items default to `min-width: auto`, so the card refused to shrink
+     below its content's min-content width and spilled past the viewport at
+     320px. This lets the column size win. */
+  min-width: 0;
+  padding: var(--sl-space-5);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out),
+    transform var(--sl-duration-fast) var(--sl-ease-out),
+    box-shadow var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.card:hover {
+  border-color: var(--sl-border-strong);
+  background-color: var(--sl-surface-raised);
+  transform: translateY(-2px);
+  box-shadow: var(--sl-shadow-lg);
+}
+
+.card:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-focus-ring);
+}
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sl-space-3);
+  margin-bottom: var(--sl-space-4);
+}
+
+.identity {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sl-space-3);
+  min-width: 0;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  color: var(--sl-electric-300);
+}
+
+.icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.titleBlock {
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--sl-text-base);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text);
+  /* Two lines then ellipsis, so a long name can't stretch the card out of
+     line with its neighbours in the grid. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Sentence case rather than the previous all-caps "FOUNDED BY ..." — a
+   shouted line under every card is noise, and all-caps hurts legibility at
+   this size. */
+.founder {
+  margin-top: 0.125rem;
+  font-size: var(--sl-text-xs);
+  color: var(--sl-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--sl-space-2);
+  flex-shrink: 0;
+}
+
+/* ── Body ──────────────────────────────────────────────────────────────── */
+
+.description {
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  /* Pushes the stats to the bottom so every card in a row lines up. */
+  margin-bottom: var(--sl-space-5);
+}
+
+.reasons {
+  margin-bottom: var(--sl-space-4);
+  padding: var(--sl-space-3);
+  background-color: rgba(34, 211, 238, 0.07);
+  border: 1px solid rgba(34, 211, 238, 0.2);
+  border-radius: var(--sl-radius-sm);
+}
+
+.reasonsTitle {
+  font-size: var(--sl-text-2xs);
+  font-weight: var(--sl-weight-semibold);
+  color: var(--sl-signal-300);
+}
+
+.reasonsList {
+  margin-top: var(--sl-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-1);
+}
+
+.reason {
+  font-size: var(--sl-text-xs);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-tertiary);
+}
+
+/* ── Stats ─────────────────────────────────────────────────────────────── */
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sl-space-3);
+  margin-top: auto;
+  padding-top: var(--sl-space-4);
+  border-top: 1px solid var(--sl-border-faint);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.statLabel {
+  font-size: var(--sl-text-2xs);
+  color: var(--sl-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statValue {
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-semibold);
+  /* Money and team sizes sit in a column across the grid, so they line up. */
+  font-variant-numeric: tabular-nums;
+  color: var(--sl-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+
+@media (max-width: 420px) {
+  .card {
+    padding: var(--sl-space-4);
+  }
+
+  /* The badge is nowrap and the icon is fixed, so on a narrow card the two
+     together leave the title almost no room. Stacking the badge under the
+     identity gives the title the full width instead of truncating it. */
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sl-space-3);
+  }
+
+  .badges {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  /* Three columns of stats cannot hold a currency value at this width
+     without truncating it to uselessness. */
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sl-space-3) var(--sl-space-4);
+  }
+}
+
+/* ── Static variant ────────────────────────────────────────────────────────
+   A listing the viewer has already acted on. It keeps the card's shape but
+   drops the affordances, so it never looks clickable. */
+
+.cardStatic {
+  cursor: default;
+}
+
+.cardStatic:hover {
+  border-color: var(--sl-border);
+  background-color: var(--sl-surface);
+  transform: none;
+  box-shadow: none;
+}
+
+.note {
+  margin-top: var(--sl-space-4);
+  padding: var(--sl-space-3);
+  font-size: var(--sl-text-xs);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-success-400);
+  background-color: rgba(52, 211, 153, 0.08);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  border-radius: var(--sl-radius-sm);
+}

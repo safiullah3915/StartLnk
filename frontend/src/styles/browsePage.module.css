@@ -1,0 +1,79 @@
+/* ============================================================================
+   Shared browse-page shell
+   ----------------------------------------------------------------------------
+   Imported by Collaboration, Favorites and Network. These pages are the same
+   shape — masthead, sticky toolbar, card grid, pager — and previously each
+   carried its own near-identical stylesheet, which is how their spacing,
+   grid breakpoints and empty states drifted apart.
+   ========================================================================= */
+
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--sl-bg);
+  color: var(--sl-text);
+}
+
+.body {
+  flex: 1;
+  /* Derived from the token rather than a hardcoded 80px, so it cannot
+     desync from the navbar. */
+  padding-top: calc(var(--sl-navbar-height) + var(--sl-space-10));
+  padding-bottom: var(--sl-space-20);
+}
+
+.head {
+  margin-bottom: var(--sl-space-6);
+}
+
+.title {
+  font-size: clamp(1.625rem, 3.2vw, var(--sl-text-3xl));
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+}
+
+.lede {
+  margin-top: var(--sl-space-2);
+  max-width: var(--sl-measure-wide);
+  font-size: var(--sl-text-md);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-muted);
+}
+
+.results {
+  margin-top: var(--sl-space-5);
+  /* The toolbar above is sticky, so anchoring here puts the top of the list
+     below the pinned bar rather than behind it. */
+  scroll-margin-top: calc(var(--sl-navbar-height) + 5.5rem);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: var(--sl-space-5);
+}
+
+/* Wider minimum for cards carrying more content, such as a person's bio.
+   Self-contained rather than a modifier, so a page can compose it alone. */
+.gridWide {
+  composes: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+}
+
+@media (max-width: 720px) {
+  .body {
+    padding-top: calc(var(--sl-navbar-height) + var(--sl-space-6));
+    padding-bottom: var(--sl-space-12);
+  }
+}
+
+@media (max-width: 560px) {
+  .grid,
+  .gridWide {
+    grid-template-columns: 1fr;
+    gap: var(--sl-space-4);
+  }
+}

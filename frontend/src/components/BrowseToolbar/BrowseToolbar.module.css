@@ -1,0 +1,247 @@
+/* ============================================================================
+   BrowseToolbar
+   ----------------------------------------------------------------------------
+   The search + filter bar shared by every browse page (home, collaboration,
+   favorites, network).
+
+   It STAYS PINNED under the navbar while the page scrolls, so a long results
+   list never forces anyone back to the top to change their search. That is the
+   whole point of this component, and it is why the sticky offset is derived
+   from --sl-navbar-height rather than a hardcoded number: if the navbar height
+   changes, the bar cannot drift out of alignment and leave a gap that page
+   content shows through.
+   ========================================================================= */
+
+.sticky {
+  position: sticky;
+  top: var(--sl-navbar-height);
+  z-index: var(--sl-z-sticky);
+  /* Pulls the bar's own backdrop out to the page gutters so scrolling content
+     passes behind it edge to edge, not just under the input. */
+  margin-inline: calc(var(--sl-gutter) * -1);
+  padding: var(--sl-space-4) var(--sl-gutter);
+  background-color: var(--sl-glass-strong);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--sl-duration-base) var(--sl-ease-out),
+    box-shadow var(--sl-duration-base) var(--sl-ease-out);
+}
+
+/* Only once it has actually parked does it grow an edge — a permanent border
+   would read as a box around the search field at rest. */
+.pinned {
+  border-bottom-color: var(--sl-border-faint);
+  box-shadow: 0 8px 24px -16px rgba(0, 0, 0, 0.9);
+}
+
+/* ── Row ───────────────────────────────────────────────────────────────── */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-3);
+}
+
+.field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.fieldIcon {
+  position: absolute;
+  left: var(--sl-space-4);
+  display: flex;
+  color: var(--sl-text-muted);
+  pointer-events: none;
+}
+
+.fieldIcon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.input {
+  width: 100%;
+  height: 3rem;
+  padding: 0 2.75rem 0 2.875rem;
+  font-size: var(--sl-text-base);
+  color: var(--sl-text);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    box-shadow var(--sl-duration-fast) var(--sl-ease-out);
+  /* Safari zooms the page when a focused input is under 16px. */
+  font-size: max(var(--sl-text-base), 16px);
+}
+
+.input::placeholder {
+  color: var(--sl-text-muted);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--sl-electric-500);
+  box-shadow: 0 0 0 3px rgba(94, 97, 255, 0.18);
+}
+
+/* The native X on type="search" is unstyleable and invisible on dark. */
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.clear {
+  position: absolute;
+  right: var(--sl-space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sl-control-sm);
+  height: var(--sl-control-sm);
+  color: var(--sl-text-muted);
+  border-radius: var(--sl-radius-full);
+  transition: color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.clear:hover {
+  color: var(--sl-text);
+  background-color: var(--sl-glass-faint);
+}
+
+.clear svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.toggle {
+  flex-shrink: 0;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding-inline: 0.3rem;
+  margin-left: var(--sl-space-1);
+  font-size: var(--sl-text-2xs);
+  font-weight: var(--sl-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--sl-text-on-electric);
+  background-color: var(--sl-electric-500);
+  border-radius: var(--sl-radius-full);
+}
+
+/* ── Active filters ────────────────────────────────────────────────────── */
+
+.active {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sl-space-2);
+  margin-top: var(--sl-space-3);
+}
+
+.activeLabel {
+  font-size: var(--sl-text-xs);
+  color: var(--sl-text-muted);
+}
+
+/* ── Panel ─────────────────────────────────────────────────────────────── */
+
+.panel {
+  margin-top: var(--sl-space-3);
+  padding: var(--sl-space-5);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  /* The toolbar is pinned, so a tall panel would otherwise cover the results
+     it is filtering. */
+  max-height: min(60vh, 32rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: panelIn var(--sl-duration-base) var(--sl-ease-out);
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.panelGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--sl-space-5);
+}
+
+.group {
+  min-width: 0;
+}
+
+.groupTitle {
+  margin-bottom: var(--sl-space-3);
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-semibold);
+  color: var(--sl-text);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sl-space-2);
+}
+
+.panelFoot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--sl-space-5);
+  padding-top: var(--sl-space-4);
+  border-top: 1px solid var(--sl-border-faint);
+}
+
+/* ── Results line ──────────────────────────────────────────────────────── */
+
+.results {
+  margin-top: var(--sl-space-5);
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.results strong {
+  color: var(--sl-text);
+  font-weight: var(--sl-weight-semibold);
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+
+@media (max-width: 560px) {
+  .sticky {
+    padding-block: var(--sl-space-3);
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .field {
+    flex-basis: 100%;
+  }
+
+  .toggle {
+    flex: 1;
+  }
+
+  .panel {
+    padding: var(--sl-space-4);
+    max-height: 55vh;
+  }
+}

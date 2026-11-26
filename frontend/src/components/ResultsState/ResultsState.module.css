@@ -1,0 +1,94 @@
+/* ============================================================================
+   ResultsState
+   ----------------------------------------------------------------------------
+   Empty, error and loading states for the browse pages. Previously each page
+   invented its own: Collaboration rendered a bare "Loading job
+   opportunities..." string, Favorites had a spinner, and Search rendered
+   nothing at all while loading.
+   ========================================================================= */
+
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sl-space-4);
+  padding: var(--sl-space-20) var(--sl-space-6);
+  text-align: center;
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border-faint);
+  border-radius: var(--sl-radius-lg);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  color: var(--sl-text-muted);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+}
+
+.icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.title {
+  font-size: var(--sl-text-xl);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+  text-wrap: balance;
+}
+
+.body {
+  max-width: 42ch;
+  font-size: var(--sl-text-base);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-muted);
+}
+
+.error .icon {
+  color: var(--sl-danger-400);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+/* ── Skeletons ─────────────────────────────────────────────────────────── */
+
+.skeletonCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-4);
+  padding: var(--sl-space-5);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border-faint);
+  border-radius: var(--sl-radius-lg);
+}
+
+.skeletonHead {
+  display: flex;
+  gap: var(--sl-space-3);
+  align-items: center;
+}
+
+.skeletonText {
+  flex: 1;
+  min-width: 0;
+}
+
+.skeletonStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sl-space-3);
+  padding-top: var(--sl-space-4);
+  border-top: 1px solid var(--sl-border-faint);
+}
+
+@media (max-width: 720px) {
+  .state {
+    padding: var(--sl-space-12) var(--sl-space-4);
+  }
+}

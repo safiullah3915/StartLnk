@@ -1,0 +1,96 @@
+/* ============================================================================
+   Pagination
+   ----------------------------------------------------------------------------
+   One control for every paged list. Collaboration, Favorites, People and the
+   Dashboard each had their own copy of the same windowing logic and markup.
+   ========================================================================= */
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sl-space-2);
+  margin-top: var(--sl-space-10);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  height: var(--sl-control-md);
+  padding-inline: var(--sl-space-3);
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--sl-text-tertiary);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  transition: color var(--sl-duration-fast) var(--sl-ease-out),
+    border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.btn:hover:not(:disabled) {
+  color: var(--sl-text);
+  border-color: var(--sl-border-strong);
+}
+
+.btn:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-focus-ring);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.current {
+  color: var(--sl-text-on-electric);
+  background-color: var(--sl-electric-500);
+  border-color: var(--sl-electric-400);
+  font-weight: var(--sl-weight-semibold);
+}
+
+.current:hover {
+  color: var(--sl-text-on-electric);
+  background-color: var(--sl-electric-400);
+}
+
+.btn svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dots {
+  padding-inline: var(--sl-space-1);
+  color: var(--sl-text-muted);
+  user-select: none;
+}
+
+@media (max-width: 480px) {
+  /* Page numbers go; prev/next and a position readout survive, which is all
+     there is room for. */
+  .numbers {
+    display: none;
+  }
+
+  .readout {
+    font-size: var(--sl-text-sm);
+    font-variant-numeric: tabular-nums;
+    color: var(--sl-text-muted);
+    padding-inline: var(--sl-space-3);
+  }
+}
+
+.readout {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .readout {
+    display: inline;
+  }
+}
