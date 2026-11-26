@@ -188,10 +188,24 @@ CORS_ALLOW_METHODS = [
 # Preflight max age
 CORS_PREFLIGHT_MAX_AGE = 86400
 
-# CSRF Settings for Development
-CSRF_COOKIE_SECURE = False
+# ── Cookie security ─────────────────────────────────────────────────────────
+# These used to be hardcoded for localhost, which meant a deployment shipped
+# development cookie settings to production. They now follow DEBUG: a local
+# `runserver` over plain HTTP keeps the permissive values it needs, while any
+# deployment (DEBUG=False) gets Secure cookies. Override explicitly if needed.
+COOKIE_SECURE = config('COOKIE_SECURE', default=not DEBUG, cast=bool)
+
+# CSRF
+# Secure in production so the token is never sent over plain HTTP.
+CSRF_COOKIE_SECURE = COOKIE_SECURE
+# Deliberately readable by JavaScript: axios reads `csrftoken` and echoes it in
+# the X-CSRFToken header, which is Django's documented SPA pattern. Making this
+# HttpOnly would break every state-changing request.
 CSRF_COOKIE_HTTPONLY = False
-CSRF_COOKIE_SAMESITE = None  # Allow cross-origin for development
+# Python None means "omit the SameSite attribute", so browsers apply their own
+# Lax default. In production the SPA and API are same-origin behind Nginx, so
+# Lax is correct; in development Vite proxies /api, so it is same-origin too.
+CSRF_COOKIE_SAMESITE = config('CSRF_COOKIE_SAMESITE', default='Lax' if not DEBUG else None)
 CSRF_TRUSTED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -204,10 +218,14 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 CSRF_COOKIE_NAME = 'csrftoken'
 
-# Session Settings - Configured for cross-origin development
-SESSION_COOKIE_SECURE = False  # Must be False for HTTP (localhost)
-SESSION_COOKIE_HTTPONLY = False  # Must be False so frontend can read it
-SESSION_COOKIE_SAMESITE = None  # Must be None for cross-origin requests
+# Session
+SESSION_COOKIE_SECURE = COOKIE_SECURE
+# HttpOnly in production so an XSS cannot read the session id out of
+# document.cookie. The frontend no longer needs to read this: it used to gate
+# its session-restore attempt on seeing the cookie, and now simply attempts the
+# restore and lets the 401 decide (the cookie is still sent automatically).
+SESSION_COOKIE_HTTPONLY = config('SESSION_COOKIE_HTTPONLY', default=not DEBUG, cast=bool)
+SESSION_COOKIE_SAMESITE = config('SESSION_COOKIE_SAMESITE', default='Lax' if not DEBUG else None)
 SESSION_COOKIE_AGE = 86400  # 1 day
 SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 SESSION_SAVE_EVERY_REQUEST = True

@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import apiClient from '../utils/axiosConfig';
-import Cookies from 'js-cookie';
 import { presenceAPI } from '../utils/apiServices';
 
 const AuthContext = createContext();
@@ -76,7 +75,6 @@ export const AuthProvider = ({ children }) => {
     const checkAuthStatus = async () => {
       try {
         const authToken = localStorage.getItem('auth_token');
-        const sessionCookie = Cookies.get('sessionid');
 
         // If we already have a user, just finish
         if (user) {
@@ -115,9 +113,14 @@ export const AuthProvider = ({ children }) => {
           return;
         }
 
-        // If no JWT but we have a Django session cookie, try restoring via session
-        if (sessionCookie) {
-          console.log('🍪 Found session cookie - attempting session-based restore');
+        // No bearer token — try restoring from the Django session instead.
+        // This used to be gated on `Cookies.get('sessionid')`, but the session
+        // cookie is HttpOnly in production, so JavaScript cannot see it and the
+        // restore never ran: a session-authenticated user looked logged out
+        // after a refresh. The cookie rides along automatically
+        // (withCredentials), so just attempt it and let the 401 decide.
+        console.log('🍪 No bearer token - attempting session-based restore');
+        {
           const { default: client } = await import('../utils/axiosConfig');
           try {
             const response = await client.get('/api/users/profile-data');
@@ -153,11 +156,6 @@ export const AuthProvider = ({ children }) => {
             return;
           }
         }
-
-        // No auth found
-        setIsAuthenticated(false);
-        setUser(null);
-        setLoading(false);
       } catch (e) {
         console.error('❌ Unexpected error during auth restore:', e);
         setIsAuthenticated(false);
