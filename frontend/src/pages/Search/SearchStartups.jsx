@@ -1,324 +1,249 @@
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Navbar } from '../../components/Navbar/Navbar';
-import { Footer } from '../../components/Footer/Footer';
-import MarketPlaceCard from '../../components/MarketplaceCard/MarketPlaceCard';
-import CollaborationCard from '../../components/CollaborationCard/CollaborationCard';
-import styles from './SearchStartups.module.css';
-import { searchAPI } from '../../utils/apiServices';
-import { useAuth } from '../../contexts/AuthContext';
+import React, { useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Navbar } from "../../components/Navbar/Navbar";
+import { Footer } from "../../components/Footer/Footer";
+import BrowseToolbar from "../../components/BrowseToolbar/BrowseToolbar";
+import StartupCard from "../../components/StartupCard/StartupCard";
+import statsForStartup from "../../components/StartupCard/statsForStartup";
+import { Button, Container } from "../../components/ui";
+import ResultsState, { CardSkeletonGrid } from "../../components/ResultsState/ResultsState";
+import useDarkSurface from "../../hooks/useDarkSurface";
+import { firstName } from "../../utils/displayName";
+import styles from "./SearchStartups.module.css";
+import { searchAPI } from "../../utils/apiServices";
+import { useAuth } from "../../contexts/AuthContext";
+
+/* Values are sent to /api/search as-is and must not be relabelled. */
+const FILTER_GROUPS = [
+  {
+    key: "type",
+    title: "Listing type",
+    options: [
+      { value: "marketplace", label: "For sale" },
+      { value: "collaboration", label: "Looking for team" },
+    ],
+  },
+  {
+    key: "field",
+    title: "Industry",
+    options: [
+      "Fintech", "HealthTech", "EdTech", "LegalTech", "Real Estate",
+      "AI / ML", "Web3 / Crypto", "Media", "Gaming",
+      "Robotics / Hardware", "Logistics", "Other",
+    ].map((v) => ({ value: v, label: v })),
+  },
+  {
+    key: "phase",
+    title: "Startup stage",
+    options: [
+      { value: "Idea Stage", label: "Idea stage" },
+      { value: "Pre-MVP", label: "Pre-MVP" },
+      { value: "MVP Built", label: "MVP built" },
+      { value: "Early Traction", label: "Early traction" },
+      { value: "Product-Market Fit", label: "Product-market fit" },
+      { value: "Growth Stage", label: "Growth" },
+      { value: "Fundraising Stage", label: "Fundraising" },
+    ],
+  },
+  {
+    key: "category",
+    title: "Business model",
+    options: [
+      { value: "saas", label: "SaaS" },
+      { value: "marketplace", label: "Marketplace" },
+      { value: "ecommerce", label: "E-commerce" },
+      { value: "agency", label: "Agency" },
+      { value: "subscription", label: "Subscription" },
+      { value: "social_platform", label: "Social platform" },
+    ],
+  },
+  {
+    key: "team_size",
+    title: "Team size",
+    options: [
+      { value: "1", label: "Just me" },
+      { value: "2-5", label: "2–5 people" },
+      { value: "6-10", label: "6–10 people" },
+      { value: "11-25", label: "11–25 people" },
+      { value: "25+", label: "25+ people" },
+    ],
+  },
+];
+
+const EMPTY_FILTERS = {
+  query: "", category: "", type: "", phase: "",
+  field: "", team_size: "", funding_stage: "",
+};
 
 const SearchStartups = () => {
+  useDarkSurface();
+
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
+
+  const initialQuery = searchParams.get("query") || searchParams.get("q") || "";
+
   const [startups, setStartups] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const initialQuery = searchParams.get('query') || searchParams.get('q') || '';
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [totalResults, setTotalResults] = useState(0);
+  const [searchInput, setSearchInput] = useState(initialQuery);
 
   const [filters, setFilters] = useState({
+    ...EMPTY_FILTERS,
     query: initialQuery,
-    category: searchParams.get('category') || '',
-    type: searchParams.get('type') || '', // marketplace or collaboration
-    phase: searchParams.get('phase') || '',
-    field: searchParams.get('field') || '',
-    team_size: searchParams.get('team_size') || '',
-    funding_stage: searchParams.get('funding_stage') || ''
+    category: searchParams.get("category") || "",
+    type: searchParams.get("type") || "",
+    phase: searchParams.get("phase") || "",
+    field: searchParams.get("field") || "",
+    team_size: searchParams.get("team_size") || "",
+    funding_stage: searchParams.get("funding_stage") || "",
   });
-  const [searchInput, setSearchInput] = useState(initialQuery);
-  const [totalResults, setTotalResults] = useState(0);
-  const [showSearch, setShowSearch] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
 
-  // Debounce search input
+  // Debounced, so typing doesn't fire a request per keystroke.
   useEffect(() => {
-    const handler = setTimeout(() => {
-      setFilters(prev => ({ ...prev, query: searchInput }));
-    }, 400); // 400ms debounce
-
-    return () => clearTimeout(handler);
+    const handle = setTimeout(() => {
+      setFilters((prev) =>
+        prev.query === searchInput ? prev : { ...prev, query: searchInput }
+      );
+    }, 400);
+    return () => clearTimeout(handle);
   }, [searchInput]);
 
-  const categories = [
-    { value: '', label: 'All Business Models' },
-    { value: 'saas', label: 'SaaS' },
-    { value: 'marketplace', label: 'Marketplace' },
-    { value: 'ecommerce', label: 'Ecommerce' },
-    { value: 'agency', label: 'Agency' },
-    { value: 'subscription', label: 'Subscription' },
-    { value: 'social_platform', label: 'Social Platform' }
-  ];
-
-  const types = [
-    { value: '', label: 'All Types' },
-    { value: 'marketplace', label: 'For Sale' },
-    { value: 'collaboration', label: 'Looking for Team' }
-  ];
-
-  const phases = [
-    { value: '', label: 'All Stages' },
-    { value: 'Idea Stage', label: 'Idea Stage' },
-    { value: 'Pre-MVP', label: 'Pre-MVP' },
-    { value: 'MVP Built', label: 'MVP Built' },
-    { value: 'Early Traction', label: 'Early Traction' },
-    { value: 'Product-Market Fit', label: 'Product-Market Fit' },
-    { value: 'Fundraising Stage', label: 'Fundraising Stage' }
-  ];
-
-  const industries = [
-    { value: '', label: 'All Industries' },
-    { value: 'Fintech', label: 'Fintech' },
-    { value: 'HealthTech', label: 'HealthTech' },
-    { value: 'EdTech', label: 'EdTech' },
-    { value: 'LegalTech', label: 'LegalTech' },
-    { value: 'Real Estate', label: 'Real Estate' },
-    { value: 'AI / ML', label: 'AI / ML' },
-    { value: 'Web3 / Crypto', label: 'Web3 / Crypto' },
-    { value: 'Media', label: 'Media' },
-    { value: 'Gaming', label: 'Gaming' },
-    { value: 'Robotics / Hardware', label: 'Robotics / Hardware' },
-    { value: 'Logistics', label: 'Logistics' },
-    { value: 'Other', label: 'Other' }
-  ];
-
-  const teamSizes = [
-    { value: '', label: 'All Team Sizes' },
-    { value: '1', label: 'Just me' },
-    { value: '2-5', label: '2-5 people' },
-    { value: '6-10', label: '6-10 people' },
-    { value: '11-25', label: '11-25 people' },
-    { value: '25+', label: '25+ people' }
-  ];
-
-  const filterButtonClass = (isActive) =>
-    isActive ? `${styles.filterChip} ${styles.filterChipActive}` : styles.filterChip;
-  const toolbarButtonClass = (isActive) =>
-    isActive ? `${styles.toolbarButton} ${styles.toolbarButtonActive}` : styles.toolbarButton;
-
+  // Mirror filters into the URL so a filtered view survives a reload and can
+  // be shared.
   useEffect(() => {
-    performSearch();
-  }, [filters]);
+    const next = new URLSearchParams();
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v) next.set(k, v);
+    });
+    setSearchParams(next, { replace: true });
+  }, [filters, setSearchParams]);
 
-  const performSearch = async () => {
+  const performSearch = useCallback(async (activeFilters) => {
     setLoading(true);
+    setFailed(false);
     try {
-      const queryParams = new URLSearchParams();
-      
-      Object.entries(filters).forEach(([key, value]) => {
-        if (value) {
-          queryParams.append(key, value);
-        }
+      const params = new URLSearchParams();
+      Object.entries(activeFilters).forEach(([key, value]) => {
+        if (value) params.append(key, value);
       });
 
-      const response = await searchAPI.searchStartups(queryParams.toString());
-      console.log('🔍 Search API Response:', response.data);
-      const startupsList = response.data.results || [];
-      console.log('🔍 Startups list:', startupsList);
-      if (startupsList.length > 0) {
-        console.log('🔍 First startup data:', startupsList[0]);
-        console.log('🔍 First startup revenue:', startupsList[0].revenue);
-        console.log('🔍 First startup profit:', startupsList[0].profit);
-        console.log('🔍 First startup asking_price:', startupsList[0].asking_price);
-      }
-      setStartups(startupsList);
-      setTotalResults(response.data.count || 0);
+      const response = await searchAPI.searchStartups(params.toString());
+      const list = response?.data?.results || [];
+      setStartups(list);
+      setTotalResults(
+        typeof response?.data?.count === "number" ? response.data.count : list.length
+      );
     } catch (error) {
-      console.error('Search failed:', error);
+      // A failure used to fall through to "no results", blaming the user's
+      // filters for a server problem.
+      console.error("Search failed:", error);
+      setFailed(true);
       setStartups([]);
       setTotalResults(0);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleFilterChange = (key, value) => {
-    const newFilters = { ...filters, [key]: value };
-    setFilters(newFilters);
-    
-    // Update URL params
-    const newSearchParams = new URLSearchParams();
-    Object.entries(newFilters).forEach(([k, v]) => {
-      if (v) newSearchParams.set(k, v);
-    });
-    setSearchParams(newSearchParams);
-  };
+  useEffect(() => {
+    performSearch(filters);
+  }, [filters, performSearch]);
 
-  const handleSearch = () => {
-    const newFilters = { ...filters, query: searchInput };
-    setFilters(newFilters);
-
-    const newSearchParams = new URLSearchParams();
-    Object.entries(newFilters).forEach(([k, v]) => {
-      if (v) newSearchParams.set(k, v);
-    });
-    setSearchParams(newSearchParams);
-  };
+  const setFilter = (key, value) =>
+    setFilters((prev) => ({ ...prev, [key]: value }));
 
   const clearFilters = () => {
-    setFilters({
-      query: '',
-      category: '',
-      type: '',
-      phase: '',
-      field: '',
-      team_size: '',
-      funding_stage: ''
-    });
-    setSearchInput('');
-    setSearchParams(new URLSearchParams());
+    setFilters({ ...EMPTY_FILTERS });
+    setSearchInput("");
   };
 
+  const greetingName = firstName(user);
+  const hasAnyFilter =
+    Boolean(filters.query) ||
+    FILTER_GROUPS.some((g) => Boolean(filters[g.key]));
+
   return (
-    <>
+    <div className={styles.page}>
+      <a className="sl-skip-link" href="#results">
+        Skip to results
+      </a>
+
       <Navbar />
-      <div className={styles.container}>
-        <div className={styles.hero}>
-          <div className={styles.heroCopy}>
-            <h1>Startup Ecosystem</h1>
-            <p>Vetted high-growth ventures ready for collaboration and investment.</p>
+
+      <main className={styles.body}>
+        <Container>
+          <div className={styles.head}>
+            <h1 className={styles.greeting}>
+              {greetingName ? `Welcome back, ${greetingName}` : "Explore startups"}
+            </h1>
+            <p className={styles.lede}>
+              Browse ventures looking for a team, and startups up for sale.
+            </p>
           </div>
 
-          <div className={styles.heroActions}>
-            <button
-              type="button"
-              className={toolbarButtonClass(showSearch)}
-              onClick={() => {
-                if (showSearch) {
-                  handleFilterChange('query', '');
-                  setSearchInput('');
+          <BrowseToolbar
+            value={searchInput}
+            onChange={setSearchInput}
+            placeholder="Search by name or industry"
+            filterGroups={FILTER_GROUPS}
+            filters={filters}
+            onFilterChange={setFilter}
+            onClearFilters={clearFilters}
+            resultCount={totalResults}
+            resultNoun="startup"
+            loading={loading}
+          />
+
+          <div id="results" className={styles.results}>
+            {loading ? (
+              <CardSkeletonGrid className={styles.grid} />
+            ) : failed ? (
+              <ResultsState
+                variant="error"
+                title="We couldn't load startups"
+                body="The search service didn't respond. Your filters are still here — try again in a moment."
+                action={
+                  <Button onClick={() => performSearch(filters)}>Try again</Button>
                 }
-                setShowSearch(prev => !prev);
-              }}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={styles.toolbarIcon}>
-                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-              {showSearch ? 'Hide Search' : 'Show Search'}
-            </button>
-            <button
-              type="button"
-              className={toolbarButtonClass(showFilters)}
-              onClick={() => setShowFilters(prev => !prev)}
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={styles.toolbarIcon}>
-                <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
-              </svg>
-              {showFilters ? 'Hide Filters' : 'Show Filters'}
-            </button>
-            <div className={styles.resultsCount}>
-              <strong>{totalResults}</strong>
-              <span>Results</span>
-            </div>
+              />
+            ) : startups.length === 0 ? (
+              <ResultsState
+                title={hasAnyFilter ? "Nothing matches that yet" : "No startups listed yet"}
+                body={
+                  hasAnyFilter
+                    ? "Try removing a filter or searching for something broader."
+                    : "Once founders start listing, they'll show up here."
+                }
+                action={
+                  hasAnyFilter && (
+                    <Button variant="secondary" onClick={clearFilters}>
+                      Clear filters
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <div className={styles.grid}>
+                {startups.map((startup) => (
+                  <StartupCard
+                    key={startup.id}
+                    startup={startup}
+                    stats={statsForStartup(startup)}
+                    tag={startup.type === "marketplace" ? "For sale" : "Looking for team"}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        </div>
+        </Container>
+      </main>
 
-        <div className={styles.searchSection}>
-          {showSearch && (
-            <div className={styles.searchForm}>
-              <div className={styles.mainSearch}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={styles.searchFieldIcon}>
-                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                </svg>
-                  <input
-                    type="text"
-                    placeholder="Search jobs by title, description, or company..."
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleSearch();
-                    }
-                  }}
-                  className={styles.searchInput}
-                />
-              </div>
-            </div>
-          )}
-
-          {showFilters && (
-            <div className={styles.filtersPanel}>
-              <div className={styles.filterBlock}>
-                <h3>Industry</h3>
-                <div className={styles.filterChips}>
-                  {industries.map(industryOption => (
-                    <button
-                      key={industryOption.value || 'all-industries'}
-                      type="button"
-                      className={filterButtonClass(filters.field === industryOption.value)}
-                      onClick={() => handleFilterChange('field', industryOption.value)}
-                    >
-                      {industryOption.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className={styles.filterBlock}>
-                <h3>Startup Stage</h3>
-                <div className={styles.filterChips}>
-                  {phases.map(phaseOption => (
-                    <button
-                      key={phaseOption.value || 'all-phases'}
-                      type="button"
-                      className={filterButtonClass(filters.phase === phaseOption.value)}
-                      onClick={() => handleFilterChange('phase', phaseOption.value)}
-                    >
-                      {phaseOption.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className={styles.filterBlock}>
-                <h3>Business Model</h3>
-                <div className={styles.filterChips}>
-                  {categories.map(categoryOption => (
-                    <button
-                      key={categoryOption.value || 'all-categories'}
-                      type="button"
-                      className={filterButtonClass(filters.category === categoryOption.value)}
-                      onClick={() => handleFilterChange('category', categoryOption.value)}
-                    >
-                      {categoryOption.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={clearFilters}
-                className={styles.clearButton}
-              >
-                Clear Filters
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className={styles.results}>
-          {startups.length === 0 && !loading ? (
-            <div className={styles.noResults}>
-              <p>No startups match your search criteria.</p>
-              <p>Try adjusting your filters or search terms.</p>
-            </div>
-          ) : (
-            <div className={styles.startupGrid}>
-              {startups.map((startup) => (
-                <div key={startup.id} className={styles.startupItem}>
-                  {startup.type === 'marketplace' ? (
-                    <MarketPlaceCard {...startup} />
-                  ) : (
-                    <CollaborationCard {...startup} />
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
       <Footer />
-    </>
+    </div>
   );
 };
 
 export default SearchStartups;
+export { SearchStartups };

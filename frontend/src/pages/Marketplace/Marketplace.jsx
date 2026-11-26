@@ -1,249 +1,241 @@
-import React, { useState, useEffect } from "react";
-import SEOHead from '../../components/SEOHead/SEOHead';
-import { Navbar } from '../../components/Navbar/Navbar';
-import { Footer } from '../../components/Footer/Footer';
-import MarketPlaceCard from "../../components/MarketplaceCard/MarketPlaceCard";
-import styles from "./MarketPlace.module.css";
-import { useAuth } from '../../contexts/AuthContext';
-import apiClient from '../../utils/axiosConfig';
-import { recommendationAPI, marketplaceAPI } from '../../utils/apiServices';
-import { toast } from 'react-toastify';
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import SEOHead from "../../components/SEOHead/SEOHead";
+import { Navbar } from "../../components/Navbar/Navbar";
+import { Footer } from "../../components/Footer/Footer";
+import BrowseToolbar from "../../components/BrowseToolbar/BrowseToolbar";
+import ResultsState, { CardSkeletonGrid } from "../../components/ResultsState/ResultsState";
+import Pagination from "../../components/Pagination/Pagination";
+import StartupCard from "../../components/StartupCard/StartupCard";
+import { Button, Container } from "../../components/ui";
+import useDarkSurface from "../../hooks/useDarkSurface";
+import formatLabel from "../../utils/formatLabel";
+import { marketplaceAPI } from "../../utils/apiServices";
+import styles from "./Marketplace.module.css";
+
+const PER_PAGE = 9;
+
+const CATEGORIES = [
+  "saas",
+  "ecommerce",
+  "agency",
+  "legal",
+  "marketplace",
+  "media",
+  "platform",
+  "real_estate",
+  "robotics",
+  "software",
+  "web3",
+  "crypto",
+  "other",
+];
+
+/* Sort was two separate dropdowns (field, then direction) that could be set to
+   combinations nobody wants, like "price, oldest first". One list of the four
+   orderings people actually use is easier to read and can't go wrong. */
+const SORTS = [
+  { value: "date:desc", label: "Newest" },
+  { value: "date:asc", label: "Oldest" },
+  { value: "revenue:desc", label: "Highest revenue" },
+  { value: "price:asc", label: "Lowest price" },
+];
+
+const FILTER_GROUPS = [
+  {
+    key: "sort",
+    title: "Sort by",
+    options: SORTS,
+  },
+  {
+    key: "category",
+    title: "Category",
+    options: CATEGORIES.map((c) => ({ value: c, label: formatLabel(c) })),
+  },
+];
 
 const Marketplace = () => {
-  const [startups, setStartups] = useState([]);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const startupsPerPage = 9;
-  const [filters, setFilters] = useState({
-    sortBy: 'date',
-    order: 'desc',
-    type: '',
-    minRevenue: '',
-    maxRevenue: '',
-    category: ''
-  });
-  const { isInvestor, isStudent, user } = useAuth();
-  
-  useEffect(() => {
-    loadStartups();
-  }, [filters]);
+  useDarkSurface();
 
-  const loadStartups = async () => {
+  const [startups, setStartups] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState({ sort: "", category: "" });
+
+  const loadStartups = useCallback(async () => {
     try {
       setLoading(true);
-      const params = {};
-      
-      if (filters.sortBy) params.sortBy = filters.sortBy;
-      if (filters.order) params.order = filters.order;
-      if (filters.type) params.type = filters.type;
+      setFailed(false);
+
+      // An empty sort is the default ordering, newest first.
+      const [sortBy, order] = (filters.sort || "date:desc").split(":");
+      const params = { sortBy, order };
       if (filters.category) params.category = filters.category;
-      if (filters.minRevenue) params.minRevenue = filters.minRevenue;
-      if (filters.maxRevenue) params.maxRevenue = filters.maxRevenue;
 
       const response = await marketplaceAPI.getMarketplace(params);
-      
       setStartups(response.data.results || []);
-      setCurrentPage(1);
+      setPage(1);
     } catch (error) {
-      console.error('Failed to load startups:', error);
+      console.error("Failed to load startups:", error);
       setStartups([]);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
+  }, [filters.sort, filters.category]);
+
+  useEffect(() => {
+    loadStartups();
+  }, [loadStartups]);
+
+  /* The marketplace had no search at all — only three dropdowns. Filtering on
+     what's already loaded needs no API change and keeps the sticky search bar
+     consistent with every other browse page. */
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return startups;
+    return startups.filter((s) =>
+      [s.title, s.description, s.field, s.category]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [startups, query]);
+
+  const totalPages = Math.max(1, Math.ceil(visible.length / PER_PAGE));
+  const shown = visible.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+
+  const handleFilterChange = (key, value) => {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(1);
   };
 
-  const handleFilterChange = (filterType, value) => {
-    setFilters(prev => ({
-      ...prev,
-      [filterType]: value
-    }));
-  };
-
-  const [showFilters, setShowFilters] = useState(false);
-
-  const categories = [
-    { value: '', label: 'All Categories' },
-    { value: 'saas', label: 'SaaS' },
-    { value: 'ecommerce', label: 'Ecommerce' },
-    { value: 'agency', label: 'Agency' },
-    { value: 'legal', label: 'Legal' },
-    { value: 'marketplace', label: 'Marketplace' },
-    { value: 'media', label: 'Media' },
-    { value: 'platform', label: 'Platform' },
-    { value: 'real_estate', label: 'Real Estate' },
-    { value: 'robotics', label: 'Robotics' },
-    { value: 'software', label: 'Software' },
-    { value: 'web3', label: 'Web3' },
-    { value: 'crypto', label: 'Crypto' },
-    { value: 'other', label: 'Other' }
-  ];
-
-  const toggleFilters = () => {
-    setShowFilters((prev) => !prev);
-  };
-
-  const startIndex = (currentPage - 1) * startupsPerPage;
-  const paginatedStartups = startups.slice(startIndex, startIndex + startupsPerPage);
-  const totalPages = Math.ceil(startups.length / startupsPerPage);
-
-  const getVisiblePages = () => {
-    if (totalPages <= 3) {
-      return Array.from({ length: totalPages }, (_, index) => index + 1);
-    }
-
-    if (currentPage <= 2) {
-      return [1, 2, 3];
-    }
-
-    if (currentPage >= totalPages - 1) {
-      return [totalPages - 2, totalPages - 1, totalPages];
-    }
-
-    return [currentPage - 1, currentPage, currentPage + 1];
-  };
-
-  const handlePageChange = (page) => {
-    if (page === currentPage || page < 1 || page > totalPages) return;
-    setCurrentPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  const clearFilters = () => {
+    setFilters({ sort: "", category: "" });
+    setQuery("");
+    setPage(1);
   };
 
   return (
-    <>
-    <SEOHead
-      title="Startup Marketplace — Buy & Sell Startups"
-      description="Discover startups for sale on StartLnk Marketplace. Buy established startups, SaaS products, ecommerce businesses, and digital assets. Connect with founders and investors."
-      canonical="https://startlnk.xyz/marketplace"
-      og={{
-        title: "Startup Marketplace — Buy & Sell Startups | StartLnk",
-        description: "Browse startups for sale, investment opportunities, and digital businesses.",
-        url: "https://startlnk.xyz/marketplace",
-      }}
-      twitter={{
-        title: "Startup Marketplace | StartLnk",
-        description: "Buy and sell startups. Discover investment opportunities on StartLnk.",
-      }}
-      schema={[
-        {
-          "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          "name": "StartLnk Startup Marketplace",
-          "description": "Buy and sell startups on Pakistan's leading startup marketplace.",
-          "url": "https://startlnk.xyz/marketplace"
-        },
-        {
-          "@context": "https://schema.org",
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://startlnk.xyz"},
-            {"@type": "ListItem", "position": 2, "name": "Marketplace", "item": "https://startlnk.xyz/marketplace"}
-          ]
-        }
-      ]}
-    />
-    <div className={styles.main}>
-
-    
+    <div className={styles.page}>
+      <SEOHead
+        title="Startup Marketplace — Buy & Sell Startups"
+        description="Discover startups for sale on StartLnk Marketplace. Buy established startups, SaaS products, ecommerce businesses, and digital assets. Connect with founders and investors."
+        canonical="https://startlnk.xyz/marketplace"
+        og={{
+          title: "Startup Marketplace — Buy & Sell Startups | StartLnk",
+          description:
+            "Browse startups for sale, investment opportunities, and digital businesses.",
+          url: "https://startlnk.xyz/marketplace",
+        }}
+        twitter={{
+          title: "Startup Marketplace | StartLnk",
+          description:
+            "Buy and sell startups. Discover investment opportunities on StartLnk.",
+        }}
+        schema={[
+          {
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: "StartLnk Startup Marketplace",
+            description: "Startups and digital businesses for sale.",
+            url: "https://startlnk.xyz/marketplace",
+          },
+        ]}
+      />
       <Navbar />
-      <div className={styles.marketplace}>
-        <div className={styles.header}>
-          <h2>Explore Marketplace</h2>
 
-          {/* Mobile Filter Toggle Button */}
-          <button className={styles.filterToggle} onClick={toggleFilters}>
-            {showFilters ? "Hide Filters" : "Show Filters"}
-          </button>
-
-          {/* Filters Section */}
-          <div
-            className={`${styles.filters} ${
-              showFilters ? styles.showFilters : ""
-            }`}
-          >
-            <div className={styles.filterRow}>
-              <select 
-                value={filters.sortBy} 
-                onChange={(e) => handleFilterChange('sortBy', e.target.value)}
-              >
-                <option value="date">Sort by Date</option>
-                <option value="price">Sort by Price</option>
-                <option value="revenue">Sort by Revenue</option>
-              </select>
-              
-              <select 
-                value={filters.order} 
-                onChange={(e) => handleFilterChange('order', e.target.value)}
-              >
-                <option value="desc">Newest First</option>
-                <option value="asc">Oldest First</option>
-              </select>
-              
-              <select 
-                value={filters.category} 
-                onChange={(e) => handleFilterChange('category', e.target.value)}
-              >
-                {categories.map(cat => (
-                  <option key={cat.value} value={cat.value}>
-                    {cat.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+      <main className={styles.body}>
+        <Container>
+          <div className={styles.head}>
+            <h1 className={styles.title}>Marketplace</h1>
+            <p className={styles.lede}>
+              Startups and digital businesses for sale, with the figures behind
+              them.
+            </p>
           </div>
-        </div>
 
-        {/* Cards Grid */}
-        <div className={styles.cardsGrid}>
-          {loading ? (
-            <div className={styles.loading}>Loading startups...</div>
-          ) : startups.length > 0 ? (
-            paginatedStartups.map((startup, index) => (
-              <MarketPlaceCard key={startup.id || index} {...startup} />
-            ))
-          ) : (
-            <div className={styles.noResults}>
-              <h3>No startups found</h3>
-              <p>Try adjusting your filters or check back later for new listings.</p>
-            </div>
-          )}
-        </div>
-        
-        {/* Pagination */}
-        {startups.length > 0 && totalPages > 1 && (
-          <div className={styles.pagination}>
-            <button
-              type="button"
-              onClick={() => handlePageChange(currentPage - 1)}
-              disabled={currentPage === 1}
-            >
-              &larr;
-            </button>
-            {totalPages > 3 && currentPage > 3 && <span>...</span>}
-            {getVisiblePages().map((page) => (
-              <button
-                type="button"
-                key={page}
-                onClick={() => handlePageChange(page)}
-                disabled={page === currentPage}
-              >
-                {page}
-              </button>
-            ))}
-            {totalPages > 3 && currentPage < totalPages - 2 && <span>...</span>}
-            <button
-              type="button"
-              onClick={() => handlePageChange(currentPage + 1)}
-              disabled={currentPage === totalPages}
-            >
-              &rarr;
-            </button>
+          <BrowseToolbar
+            value={query}
+            onChange={setQuery}
+            placeholder="Search by name, industry or what it does"
+            filterGroups={FILTER_GROUPS}
+            filters={filters}
+            onFilterChange={handleFilterChange}
+            onClearFilters={clearFilters}
+            resultCount={visible.length}
+            resultNoun="listing"
+            resultNounPlural="listings"
+            loading={loading}
+          />
+
+          <div id="results" className={styles.results}>
+            {loading ? (
+              <CardSkeletonGrid count={6} />
+            ) : failed ? (
+              <ResultsState
+                variant="error"
+                title="Couldn't load the marketplace"
+                body="Something went wrong on the way. Try again in a moment."
+                action={<Button onClick={loadStartups}>Try again</Button>}
+              />
+            ) : visible.length === 0 ? (
+              <ResultsState
+                variant="empty"
+                title={query ? "Nothing matches that" : "No listings yet"}
+                body={
+                  query
+                    ? "Try a different word, or clear the filters."
+                    : "Startups put up for sale appear here."
+                }
+                action={
+                  (query || filters.category) && (
+                    <Button variant="secondary" onClick={clearFilters}>
+                      Clear search and filters
+                    </Button>
+                  )
+                }
+              />
+            ) : (
+              <>
+                <div className={styles.grid}>
+                  {shown.map((startup) => (
+                    <StartupCard
+                      key={startup.id}
+                      startup={startup}
+                      tag={startup.category ? formatLabel(startup.category) : undefined}
+                      stats={[
+                        { label: "Revenue", value: startup.revenue || "—" },
+                        { label: "Profit", value: startup.profit || "—" },
+                        {
+                          label: "Asking",
+                          value: startup.asking_price || "—",
+                        },
+                      ]}
+                    />
+                  ))}
+                </div>
+
+                <Pagination
+                  page={page}
+                  totalPages={totalPages}
+                  onChange={setPage}
+                  scrollTargetId="results"
+                />
+              </>
+            )}
           </div>
-        )}
-      </div>
-      </div>
+        </Container>
+      </main>
+
       <Footer />
-    </>
+    </div>
   );
 };
 
+export default Marketplace;
+
+/* App.jsx lazy-loads this route by name:
+   import('./pages/Marketplace/Marketplace').then(m => ({ default: m.Marketplace }))
+   so the named export has to exist alongside the default. */
 export { Marketplace };
