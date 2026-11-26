@@ -1,0 +1,167 @@
+/* ============================================================================
+   Three ways in
+   ----------------------------------------------------------------------------
+   Deliberately not three identical cards. The platform's gravity is founders
+   and builders, with investors a smaller audience, so the layout gives the
+   first two full cards and the third a quieter full-width strip. The shape of
+   the section states the priority.
+   ========================================================================= */
+
+.head {
+  max-width: var(--sl-measure-wide);
+  margin-bottom: var(--sl-space-12);
+}
+
+.title {
+  font-size: clamp(1.875rem, 3.4vw, var(--sl-text-4xl));
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+}
+
+.lede {
+  margin-top: var(--sl-space-4);
+  font-size: var(--sl-text-lg);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-secondary);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sl-space-6);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-5);
+  padding: var(--sl-space-8);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  transition: border-color var(--sl-duration-base) var(--sl-ease-out),
+    background-color var(--sl-duration-base) var(--sl-ease-out);
+}
+
+.card:hover {
+  border-color: var(--sl-border-strong);
+  background-color: var(--sl-surface-raised);
+}
+
+.who {
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-semibold);
+  color: var(--sl-electric-300);
+}
+
+.cardTitle {
+  font-size: var(--sl-text-2xl);
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-tight);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+}
+
+.cardBody {
+  font-size: var(--sl-text-md);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-secondary);
+  max-width: var(--sl-measure);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-3);
+  margin-top: var(--sl-space-1);
+}
+
+.item {
+  display: flex;
+  gap: var(--sl-space-3);
+  font-size: var(--sl-text-base);
+  color: var(--sl-text-tertiary);
+}
+
+/* A short rule instead of a tick or bullet glyph — quieter, and it doesn't
+   import a second icon vocabulary into the page. */
+.item::before {
+  content: "";
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 1px;
+  margin-top: 0.75em;
+  background-color: var(--sl-electric-500);
+}
+
+.cardAction {
+  margin-top: auto;
+  padding-top: var(--sl-space-4);
+}
+
+/* ── Investor strip ────────────────────────────────────────────────────── */
+
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sl-space-8);
+  margin-top: var(--sl-space-6);
+  padding: var(--sl-space-6) var(--sl-space-8);
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border-faint);
+  border-radius: var(--sl-radius-lg);
+}
+
+.stripText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-2);
+}
+
+.stripTitle {
+  font-size: var(--sl-text-xl);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+}
+
+.stripBody {
+  font-size: var(--sl-text-base);
+  color: var(--sl-text-muted);
+  max-width: 46ch;
+}
+
+.stripAction {
+  flex-shrink: 0;
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+
+  .strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sl-space-5);
+  }
+
+  .stripAction {
+    width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .card {
+    padding: var(--sl-space-6);
+  }
+
+  .strip {
+    padding: var(--sl-space-6);
+  }
+}

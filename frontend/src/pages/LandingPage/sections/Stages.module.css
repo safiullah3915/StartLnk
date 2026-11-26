@@ -1,0 +1,144 @@
+/* ============================================================================
+   Stage ladder
+   ----------------------------------------------------------------------------
+   The page's one structural device. A numbered/progressive treatment is used
+   here and nowhere else, because this content genuinely is a sequence: it is
+   the startup phase list the platform filters on.
+   ========================================================================= */
+
+.head {
+  max-width: var(--sl-measure-wide);
+  margin-bottom: var(--sl-space-16);
+}
+
+.title {
+  font-size: clamp(1.875rem, 3.4vw, var(--sl-text-4xl));
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+}
+
+.lede {
+  margin-top: var(--sl-space-4);
+  font-size: var(--sl-text-lg);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-secondary);
+}
+
+/* ── Track ─────────────────────────────────────────────────────────────── */
+
+.track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--sl-space-4);
+}
+
+/* The rail runs behind the nodes and brightens from left to right, so the
+   direction of travel is legible without any arrowheads. */
+.track::before {
+  content: "";
+  position: absolute;
+  top: 0.4375rem;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-image: linear-gradient(
+    90deg,
+    var(--sl-neutral-600),
+    var(--sl-electric-500) 55%,
+    var(--sl-signal-500)
+  );
+  opacity: 0.55;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-4);
+  padding-top: calc(0.4375rem + var(--sl-space-6));
+}
+
+.node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background-color: var(--sl-bg);
+  border: 2px solid var(--sl-neutral-500);
+}
+
+/* The final stage is the outcome, so it gets the filled node. */
+.step:last-child .node {
+  border-color: var(--sl-signal-500);
+  background-color: var(--sl-signal-500);
+  box-shadow: var(--sl-glow-signal);
+}
+
+.stepName {
+  font-size: var(--sl-text-base);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+}
+
+.stepNote {
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-muted);
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────────
+   Below the desktop breakpoint the ladder rotates to vertical rather than
+   scrolling horizontally — seven columns can't stay legible on a phone, and a
+   horizontal scroller hides content behind a gesture. */
+
+@media (max-width: 1100px) {
+  .track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sl-space-8) var(--sl-space-6);
+  }
+
+  .track::before {
+    display: none;
+  }
+
+  .step {
+    padding-top: 0;
+    padding-left: var(--sl-space-6);
+  }
+
+  .node {
+    top: 0.3125rem;
+  }
+
+  /* With the rail gone, each node needs its own vertical connector. */
+  .step::before {
+    content: "";
+    position: absolute;
+    top: 1.3125rem;
+    left: 0.4375rem;
+    bottom: calc(var(--sl-space-2) * -1);
+    width: 2px;
+    background-color: var(--sl-border);
+  }
+
+  .step:last-child::before {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .head {
+    margin-bottom: var(--sl-space-10);
+  }
+
+  .track {
+    grid-template-columns: 1fr;
+    gap: var(--sl-space-6);
+  }
+}

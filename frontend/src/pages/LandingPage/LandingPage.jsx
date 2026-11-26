@@ -2,14 +2,20 @@ import React from "react";
 import SEOHead from "../../components/SEOHead/SEOHead";
 import { Navbar } from "../../components/Navbar/Navbar";
 import { Footer } from "../../components/Footer/Footer";
-import { Link } from "react-router-dom";
-import styles from "./LandingPage.module.css"; // Assuming you're using CSS Modules
-import { LeftImageRightText } from "../../components/LeftImageRightText/LeftImageRightText";
-import { RightTextLeftImage } from "../../components/RightTextLeftImage/RightTextLeftImage";
-import { AnimatedStats } from "../../components/AnimatedStats copy/AnimatedStats";
-import { Submit } from "../../components/Submit/Submit";
+import useDarkSurface from "../../hooks/useDarkSurface";
+import styles from "./LandingPage.module.css";
+
+import Hero from "./sections/Hero";
+import Stages from "./sections/Stages";
+import Roles from "./sections/Roles";
+import Preview from "./sections/Preview";
+import ClosingCta from "./sections/ClosingCta";
 
 function LandingPage() {
+  // Paints the document canvas dark while this page is mounted. See the hook
+  // for why the dark theme is scoped per page rather than applied globally.
+  useDarkSurface();
+
   return (
     <>
       <SEOHead
@@ -18,7 +24,8 @@ function LandingPage() {
         canonical="https://startlnk.xyz"
         og={{
           title: "StartLnk — Connect, Collaborate, Build Startups",
-          description: "Pakistan's leading startup collaboration platform. Find startup jobs, internships, co-founders, and investors.",
+          description:
+            "Pakistan's leading startup collaboration platform. Find startup jobs, internships, co-founders, and investors.",
           image: "https://startlnk.xyz/og-default.png",
           type: "website",
           url: "https://startlnk.xyz",
@@ -32,65 +39,50 @@ function LandingPage() {
           {
             "@context": "https://schema.org",
             "@type": "Organization",
-            "name": "StartLnk",
-            "url": "https://startlnk.xyz",
-            "logo": "https://startlnk.xyz/logo.png",
-            "description": "Pakistan's leading startup collaboration ecosystem.",
-            "potentialAction": {
+            name: "StartLnk",
+            url: "https://startlnk.xyz",
+            logo: "https://startlnk.xyz/logo.png",
+            description: "Pakistan's leading startup collaboration ecosystem.",
+            potentialAction: {
               "@type": "SearchAction",
-              "target": { "@type": "EntryPoint", "urlTemplate": "https://startlnk.xyz/search?q={search_term_string}" },
-              "query-input": "required name=search_term_string"
-            }
+              target: {
+                "@type": "EntryPoint",
+                urlTemplate:
+                  "https://startlnk.xyz/search?q={search_term_string}",
+              },
+              "query-input": "required name=search_term_string",
+            },
           },
           {
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
-            "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://startlnk.xyz"}]
-          }
+            itemListElement: [
+              {
+                "@type": "ListItem",
+                position: 1,
+                name: "Home",
+                item: "https://startlnk.xyz",
+              },
+            ],
+          },
         ]}
       />
-      <Navbar />
 
-      <div className={styles.home_container}>
-        <div className={styles.hero_section}>
-          {/* Overlay */}
-          <div className={styles.overlay}></div>
+      <a className="sl-skip-link" href="#main">
+        Skip to content
+      </a>
 
-          {/* Content */}
-          <div className={styles.hero_section_content}>
-            <p className={styles.p1}>
-              Empowering Startups Through Connection
-            </p>
-            <p className={styles.p2}>
-              Join a vibrant network of entrepreneurs, students, and investors. Build teams, pitch ideas, and collaborate to turn innovation into real ventures.
-            </p>
+      {/* The hero is full-bleed and dark, so the bar can start transparent
+          here. Every other route keeps the solid bar. */}
+      <Navbar transparentAtTop />
 
-            <div className={styles.button_container}>
-              <Link to="/collaboration">
-                <button>Join a Startup</button>
-              </Link>
-              <Link to="/createstartup">
-                <button>Upload Startup</button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className={styles.secondsec}>
-        <img src="./stats.png" alt="" />
-      </div>
-
-      <LeftImageRightText />
-      <AnimatedStats />
-      <RightTextLeftImage />
-
-      <div className={styles.bottombanner}>
-        <h1>Join 500k+ founders and buyers already doing business on StartLnk</h1>
-        <Link to="/signup" className={styles.joinNowLink}>
-          <Submit btn1text={"Join Now"} extraClass={styles.joinNowBtn} />
-        </Link>
-      </div>
+      <main id="main" className={styles.page}>
+        <Hero />
+        <Stages />
+        <Roles />
+        <Preview />
+        <ClosingCta />
+      </main>
 
       <Footer />
     </>
@@ -98,3 +90,4 @@ function LandingPage() {
 }
 
 export { LandingPage };
+export default LandingPage;

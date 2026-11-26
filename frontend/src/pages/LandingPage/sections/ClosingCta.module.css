@@ -1,0 +1,76 @@
+/* ============================================================================
+   Closing call to action
+   ----------------------------------------------------------------------------
+   The only centred band on the page — everything above is left-aligned, so
+   centring here marks it as the end rather than being a default.
+   ========================================================================= */
+
+.band {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: var(--sl-space-20) var(--sl-space-8);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-xl);
+  background-color: var(--sl-surface);
+  overflow: hidden;
+}
+
+/* A single wash anchored to the bottom edge, so the band reads as lit from
+   below rather than carrying another full gradient. */
+.band::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(
+    ellipse 70% 120% at 50% 118%,
+    rgba(94, 97, 255, 0.3),
+    transparent 70%
+  );
+}
+
+.title {
+  max-width: 20ch;
+  font-size: clamp(1.875rem, 4vw, var(--sl-text-5xl));
+  font-weight: var(--sl-weight-black);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-display);
+  color: var(--sl-text);
+}
+
+.body {
+  margin-top: var(--sl-space-5);
+  max-width: 52ch;
+  font-size: var(--sl-text-lg);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sl-space-3);
+  margin-top: var(--sl-space-10);
+}
+
+.note {
+  margin-top: var(--sl-space-6);
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
+}
+
+@media (max-width: 600px) {
+  .band {
+    padding: var(--sl-space-12) var(--sl-space-5);
+  }
+
+  .actions {
+    width: 100%;
+    flex-direction: column;
+  }
+}
