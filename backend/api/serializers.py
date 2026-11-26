@@ -680,11 +680,15 @@ class ConversationSerializer(serializers.ModelSerializer):
         return removal_message.created_at if removal_message else None
     
     def get_last_message(self, obj):
-        messages = obj.messages.all()
+        # Was `obj.messages.all()` then `.last()`, which — with the list view's
+        # prefetch_related('messages') — pulled every message of every
+        # conversation into memory just to read the newest one. Asking the
+        # database for one row uses the (conversation, created_at) index.
+        messages = obj.messages.order_by('-created_at')
         cutoff = self._get_removed_member_cutoff(obj)
         if cutoff:
             messages = messages.filter(created_at__lte=cutoff)
-        last_msg = messages.last()
+        last_msg = messages.first()
         if last_msg:
             return MessageSerializer(last_msg).data
         return None

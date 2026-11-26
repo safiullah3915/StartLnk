@@ -4,6 +4,7 @@ from rest_framework import status, generics, permissions
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import api_view, permission_classes
 from django.views.decorators.csrf import csrf_exempt
+from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -2079,10 +2080,19 @@ class ConversationListView(generics.ListCreateAPIView):
 		user = get_session_user(self.request)
 		if not user:
 			return Conversation.objects.none()
+		# `prefetch_related('messages')` used to load every message of every
+		# conversation to render a list that shows only the newest one; the
+		# serializer now fetches that single row itself. team__startup and the
+		# team members are selected here because the serializer reads them for
+		# every row (startup title, can_send, team_roles).
 		return Conversation.objects.filter(
 			participants=user,
 			is_active=True
-		).prefetch_related('participants', 'messages').order_by('-updated_at')
+		).select_related(
+			'team', 'team__startup'
+		).prefetch_related(
+			'participants', 'team__members__user'
+		).order_by('-updated_at')
 	
 	def get_serializer_class(self):
 		if self.request.method == 'POST':
@@ -2199,6 +2209,12 @@ class ConversationDetailView(generics.RetrieveAPIView):
 			return Response({"error": "Failed to remove team"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+# Messaging page size. The conversation view is polled, so an unbounded
+# history meant every poll re-sent the whole chat.
+MESSAGE_PAGE_SIZE = 100
+MESSAGE_PAGE_SIZE_MAX = 500
+
+
 class MessageListView(generics.ListCreateAPIView):
 	"""List messages in conversation or send new message"""
 	serializer_class = MessageSerializer
@@ -2214,7 +2230,12 @@ class MessageListView(generics.ListCreateAPIView):
 			conversation__participants=user,
 			conversation__is_active=True
 		).select_related('sender').order_by('created_at')
-		conversation = queryset.first().conversation if queryset.exists() else None
+		# Was `queryset.first().conversation if queryset.exists() else None`,
+		# which cost two extra queries and returned None for a conversation
+		# that simply had no messages yet. Ask for the conversation directly.
+		conversation = Conversation.objects.filter(
+			id=conversation_id, participants=user, is_active=True
+		).select_related('team', 'team__startup').first()
 		if conversation and conversation.team:
 			is_founder = conversation.team.startup.owner_id == user.id
 			is_team_member = conversation.team.members.filter(user=user).exists()
@@ -2238,11 +2259,47 @@ class MessageListView(generics.ListCreateAPIView):
 		return context
 
 	def list(self, request, *args, **kwargs):
+		"""Return the most recent slice of a conversation, newest-last.
+
+		This endpoint is polled every few seconds by the messaging page and
+		used to return the conversation's entire history on every poll, so the
+		payload grew without bound as a chat got longer. It now returns the
+		last MESSAGE_PAGE_SIZE messages.
+
+		The response is still a plain JSON array rather than a DRF paginated
+		envelope, deliberately: the client treats a non-array as "no messages",
+		so switching shape would silently empty every conversation. Pass
+		`?before=<iso8601>` with the oldest message's created_at to walk
+		further back, and `?limit=` to ask for a different slice size.
+		"""
 		user = get_session_user(request)
 		if not user:
 			return Response({"error": "Authentication required"}, status=status.HTTP_401_UNAUTHORIZED)
+
 		queryset = self.filter_queryset(self.get_queryset())
-		serializer = self.get_serializer(queryset, many=True)
+
+		before = request.query_params.get('before')
+		if before:
+			parsed = parse_datetime(before)
+			if parsed is None:
+				return Response(
+					{"error": "`before` must be an ISO 8601 timestamp"},
+					status=status.HTTP_400_BAD_REQUEST,
+				)
+			queryset = queryset.filter(created_at__lt=parsed)
+
+		try:
+			limit = int(request.query_params.get('limit', MESSAGE_PAGE_SIZE))
+		except (TypeError, ValueError):
+			limit = MESSAGE_PAGE_SIZE
+		limit = max(1, min(limit, MESSAGE_PAGE_SIZE_MAX))
+
+		# Take the newest `limit` rows at the database, then flip back to
+		# chronological order so the client renders them oldest-first as before.
+		page = list(queryset.order_by('-created_at')[:limit])
+		page.reverse()
+
+		serializer = self.get_serializer(page, many=True)
 		return Response(serializer.data)
 
 	def create(self, request, *args, **kwargs):
