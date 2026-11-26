@@ -192,7 +192,9 @@ const Icon = {
 };
 
 const UNREAD_STORAGE_KEY = "messages:lastSeenAt";
-const UNREAD_POLL_MS = 5000;
+// This poll runs on every page for every signed-in user, so it is the app's
+// baseline request rate. 5s was far more often than an unread badge needs.
+const UNREAD_POLL_MS = 15000;
 const INTEREST_NOTIFICATION_TYPES = new Set([
   "new_application",
   "interest",
@@ -334,11 +336,20 @@ const Navbar = ({ transparentAtTop = false }) => {
     };
 
     computeUnread();
-    const interval = setInterval(computeUnread, UNREAD_POLL_MS);
+    const interval = setInterval(() => {
+      // A hidden tab doesn't need a fresh badge; it refreshes on return.
+      if (!document.hidden) computeUnread();
+    }, UNREAD_POLL_MS);
+
+    const onVisible = () => {
+      if (!document.hidden) computeUnread();
+    };
+    document.addEventListener("visibilitychange", onVisible);
 
     return () => {
       cancelled = true;
       clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [isAuthenticated, userId, location.pathname]);
 

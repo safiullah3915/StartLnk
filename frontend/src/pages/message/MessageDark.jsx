@@ -9,6 +9,10 @@ import useDarkSurface from "../../hooks/useDarkSurface";
 import cn from "../../utils/cn";
 import styles from "./Message.module.css";
 
+// Messaging poll cadence. Was 2s, which meant two requests per second per
+// open tab against endpoints that returned whole conversation histories.
+const POLL_INTERVAL_MS = 5000;
+
 /* ── Icons ─────────────────────────────────────────────────────────────── */
 
 const SearchIcon = (props) => (
@@ -282,6 +286,12 @@ const MessageDark = () => {
 
     const pollData = async () => {
       try {
+        // Don't poll a tab nobody is looking at. Two requests every few
+        // seconds per open tab was the single biggest load this app puts on
+        // the server, and a hidden tab needs none of it — the effect below
+        // re-polls immediately when the tab becomes visible again.
+        if (document.hidden) return;
+
         // 1. Silently fetch conversations list
         const conversationsData = await MessageService.getConversations();
         const safeConversationsRaw = Array.isArray(conversationsData)
@@ -335,17 +345,27 @@ const MessageDark = () => {
         console.error('Error during silent background polling:', error);
       } finally {
         if (isMounted) {
-          timerId = setTimeout(pollData, 2000); // Poll every 2 seconds
+          timerId = setTimeout(pollData, POLL_INTERVAL_MS);
         }
       }
     };
 
-    // Start polling after 2 seconds
-    timerId = setTimeout(pollData, 2000);
+    timerId = setTimeout(pollData, POLL_INTERVAL_MS);
+
+    // Catch up at once when the tab comes back, so returning to it doesn't
+    // sit on stale messages for a whole interval.
+    const onVisible = () => {
+      if (!document.hidden) {
+        clearTimeout(timerId);
+        pollData();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
 
     return () => {
       isMounted = false;
       clearTimeout(timerId);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [user, currentConversation]);
 
