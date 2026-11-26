@@ -1,209 +1,152 @@
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 2rem;
-}
+/* ============================================================================
+   Pitch an idea
+   ----------------------------------------------------------------------------
+   Long single-page form, grouped into labelled sections so the length reads as
+   structure rather than a wall of inputs.
+   ========================================================================= */
 
-.header {
-  text-align: center;
-  margin-bottom: 3rem;
-}
-
-.header h1 {
-  color: #2d3748;
-  margin-bottom: 0.5rem;
-  font-size: 2.5rem;
-  font-weight: 700;
-}
-
-.header p {
-  color: #718096;
-  font-size: 1.125rem;
-}
-
+/* A reading-width column, centred in the page rather than pinned to the
+   left edge of the container. */
 .form {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
+  padding-block: var(--sl-space-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-6);
+  max-width: var(--sl-measure-form);
+  margin-inline: auto;
 }
 
 .section {
-  padding: 2rem;
-  border-bottom: 1px solid #e2e8f0;
+  padding: var(--sl-space-6);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
 }
 
-.section:last-child {
-  border-bottom: none;
+.sectionTitle {
+  font-size: var(--sl-text-lg);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
 }
 
-.section h2 {
-  color: #2d3748;
-  font-size: 1.5rem;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
+.sectionLede {
+  margin-top: var(--sl-space-1);
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-muted);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-5);
+  margin-top: var(--sl-space-5);
 }
 
 .row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--sl-space-5);
 }
 
-@media (max-width: 768px) {
-  .row {
-    grid-template-columns: 1fr;
-  }
-}
+/* ── Investor picker ───────────────────────────────────────────────────── */
 
-.formGroup {
-  margin-bottom: 1.5rem;
-}
-
-.formGroup label {
-  display: block;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 0.5rem;
-}
-
-.formGroup input,
-.formGroup textarea {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 1rem;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.formGroup input:focus,
-.formGroup textarea:focus {
-  outline: none;
-  border-color: #3e387f;
-  box-shadow: 0 0 0 3px rgba(62, 56, 127, 0.1);
-}
-
-.formGroup input::placeholder,
-.formGroup textarea::placeholder {
-  color: #9ca3af;
-}
-
-.investorsList {
+.investors {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 1rem;
-  margin-top: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--sl-space-3);
+  margin-top: var(--sl-space-5);
 }
 
-.investorCard {
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 1rem;
-  transition: border-color 0.2s, background-color 0.2s;
-}
-
-.investorCard:hover {
-  border-color: #cbd5e0;
-  background-color: #f7fafc;
-}
-
-.investorLabel {
+.investor {
   display: flex;
   align-items: center;
+  gap: var(--sl-space-3);
+  min-width: 0;
+  padding: var(--sl-space-4);
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
   cursor: pointer;
-  gap: 0.75rem;
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
 }
 
-.investorLabel input[type="checkbox"] {
-  width: auto;
-  margin: 0;
+.investor:hover {
+  border-color: var(--sl-border-strong);
+}
+
+/* Selection has to survive hover: `.investor:hover` outranks a bare
+   `.investorSelected`, so the selected state is spelled out for both. */
+.investorSelected,
+.investorSelected:hover {
+  border-color: var(--sl-electric-500);
+  background-color: var(--sl-electric-tint);
+  box-shadow: inset 0 0 0 1px var(--sl-electric-500);
+}
+
+.checkbox {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--sl-electric-500);
+  cursor: pointer;
 }
 
 .investorInfo {
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
 }
 
-.investorInfo strong {
-  color: #2d3748;
-  font-weight: 600;
+.investorName {
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-semibold);
+  color: var(--sl-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.investorInfo span {
-  color: #718096;
-  font-size: 0.875rem;
+.investorEmail {
+  font-size: var(--sl-text-xs);
+  color: var(--sl-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.noInvestors {
-  padding: 2rem;
-  text-align: center;
-  background-color: #f7fafc;
-  border-radius: 8px;
-  border: 2px dashed #cbd5e0;
-  color: #718096;
+.notice {
+  margin-top: var(--sl-space-5);
+  padding: var(--sl-space-4) var(--sl-space-5);
+  font-size: var(--sl-text-sm);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-secondary);
+  background-color: var(--sl-glass-faint);
+  border: 1px solid var(--sl-border-faint);
+  border-radius: var(--sl-radius-md);
 }
 
-.submitSection {
+/* ── Footer actions ────────────────────────────────────────────────────── */
+
+.actions {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 2rem;
-  background-color: #f8f9fa;
-  gap: 1rem;
+  justify-content: flex-end;
+  gap: var(--sl-space-3);
+  padding-top: var(--sl-space-2);
 }
 
-.cancelButton,
-.submitButton {
-  padding: 0.75rem 2rem;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: all 0.2s;
-  border: none;
-}
-
-.cancelButton {
-  background-color: #e2e8f0;
-  color: #4a5568;
-}
-
-.cancelButton:hover {
-  background-color: #cbd5e0;
-}
-
-.submitButton {
-  background-color: #3e387f;
-  color: white;
-}
-
-.submitButton:hover:not(:disabled) {
-  background-color: #2c2865;
-}
-
-.submitButton:disabled {
-  background-color: #a0aec0;
-  cursor: not-allowed;
-}
-
-@media (max-width: 640px) {
-  .container {
-    padding: 1rem;
-  }
-  
+@media (max-width: 560px) {
   .section {
-    padding: 1.5rem;
+    padding: var(--sl-space-5);
   }
-  
-  .submitSection {
-    flex-direction: column;
-    align-items: stretch;
+
+  .actions {
+    flex-direction: column-reverse;
   }
-  
-  .cancelButton,
-  .submitButton {
+
+  .actions > * {
     width: 100%;
   }
 }

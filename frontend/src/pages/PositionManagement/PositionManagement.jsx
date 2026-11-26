@@ -1,506 +1,488 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Navbar } from '../../components/Navbar/Navbar';
-import { Footer } from '../../components/Footer/Footer';
-import styles from './PositionManagement.module.css';
-import { positionAPI, startupAPI } from '../../utils/apiServices';
-import { useAuth } from '../../contexts/AuthContext';
-import { toast } from 'react-toastify';
+import React, { useState, useEffect, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import { Navbar } from "../../components/Navbar/Navbar";
+import { Footer } from "../../components/Footer/Footer";
+import ResultsState, { CardSkeletonGrid } from "../../components/ResultsState/ResultsState";
+import { Badge, Button, Chip, Container, Input } from "../../components/ui";
+import useDarkSurface from "../../hooks/useDarkSurface";
+import cn from "../../utils/cn";
+import { positionAPI, startupAPI } from "../../utils/apiServices";
+import styles from "./PositionManagement.module.css";
+
+const EARN_THROUGH = ["Equity-Based", "Revenue Share", "Paid", "Unpaid", "Hybrid"];
+
+const TIME_COMMITMENT = [
+  "Full-Time",
+  "Part-Time",
+  "Few Hours Daily",
+  "Weekend Only",
+  "Flexible",
+  "Occasional",
+  "Short-Term",
+];
+
+const EMPTY_POSITION = {
+  title: "",
+  description: "",
+  requirements: "",
+  earn_through: "",
+  time_commitment: "",
+};
+
+const TIPS = [
+  {
+    name: "Be specific",
+    body: "Name the actual work. “Build our payments integration” tells a candidate more than “Backend Developer” ever will.",
+  },
+  {
+    name: "Say what they get",
+    body: "Equity, revenue share, cash, or the learning itself — state it up front. Vagueness here is the main reason good applicants drop out.",
+  },
+  {
+    name: "Be honest about hours",
+    body: "Someone who can give you eight hours a week and knows that's enough will outlast someone who expected a side project and found a job.",
+  },
+];
+
+const CloseIcon = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M18 6 6 18M6 6l12 12"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+const formatDate = (value) => {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString();
+};
+
+/* One card for both states. The original repeated this markup twice —
+   once under Active, once under Closed — so a change to either drifted. */
+function PositionCard({ position, onClose }) {
+  const active = Boolean(position.is_active);
+
+  return (
+    <article className={cn(styles.card, !active && styles.cardClosed)}>
+      <div className={styles.cardHead}>
+        <h3 className={styles.cardTitle}>{position.title}</h3>
+        <Badge tone={active ? "success" : "neutral"} dot>
+          {active ? "Active" : "Closed"}
+        </Badge>
+      </div>
+
+      {position.description && <p className={styles.desc}>{position.description}</p>}
+
+      {(position.earn_through || position.time_commitment) && (
+        <div className={styles.terms}>
+          {position.earn_through && <Badge tone="neutral">{position.earn_through}</Badge>}
+          {position.time_commitment && (
+            <Badge tone="neutral">{position.time_commitment}</Badge>
+          )}
+        </div>
+      )}
+
+      {position.requirements && (
+        <div className={styles.req}>
+          <span className={styles.reqLabel}>Requirements</span>
+          <p className={styles.reqText}>{position.requirements}</p>
+        </div>
+      )}
+
+      <div className={styles.stats}>
+        <div>
+          <span className={styles.statLabel}>Applications</span>
+          <span className={styles.statValue}>{position.applications_count || 0}</span>
+        </div>
+        <div>
+          <span className={styles.statLabel}>Posted</span>
+          <span className={styles.statValue}>{formatDate(position.created_at)}</span>
+        </div>
+      </div>
+
+      <div className={styles.actions}>
+        <Button
+          to={`/positions/${position.id}/applications`}
+          variant="secondary"
+          size="sm"
+        >
+          View applications
+        </Button>
+        {active && (
+          <Button variant="ghost" size="sm" onClick={() => onClose(position)}>
+            Close role
+          </Button>
+        )}
+      </div>
+    </article>
+  );
+}
 
 const PositionManagement = () => {
+  useDarkSurface();
+
   const { startupId } = useParams();
-  const { user } = useAuth();
   const navigate = useNavigate();
+
   const [positions, setPositions] = useState([]);
   const [startup, setStartup] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [deletingPosition, setDeletingPosition] = useState(false);
-  const [positionConfirm, setPositionConfirm] = useState(null);
-  const [showCreateForm, setShowCreateForm] = useState(false);
-  const [newPosition, setNewPosition] = useState({
-    title: '',
-    description: '',
-    requirements: '',
-    earn_through: '',
-    time_commitment: ''
-  });
+  const [failed, setFailed] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [closeTarget, setCloseTarget] = useState(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newPosition, setNewPosition] = useState(EMPTY_POSITION);
 
-  useEffect(() => {
-    loadPositions();
-  }, [startupId]);
-
-  const loadPositions = async () => {
+  const loadPositions = useCallback(async () => {
     try {
       setLoading(true);
+      setFailed(false);
+
       const response = await positionAPI.getStartupPositions(startupId);
-      console.log('Positions API response:', response.data);
-      
       let startupData = null;
-      if (response.data.positions) {
-        // Response has the expected format with startup and positions
+
+      if (response.data?.positions) {
         setPositions(response.data.positions || []);
         startupData = response.data.startup;
         setStartup(startupData);
       } else if (Array.isArray(response.data)) {
-        // Response is just an array of positions
         setPositions(response.data);
-        // Load startup info separately if needed
         try {
           const startupResponse = await startupAPI.getStartup(startupId);
           startupData = startupResponse.data;
           setStartup(startupData);
         } catch (err) {
-          console.error('Failed to load startup details:', err);
+          console.error("Failed to load startup details:", err);
         }
       } else {
         setPositions([]);
       }
-      
-      // Check if startup type is marketplace - positions are not allowed
-      if (startupData && startupData.type === 'marketplace') {
-        toast.error('Positions can only be managed for Collaboration-type startups');
-        navigate('/dashboard');
-        return;
+
+      // Positions belong to collaboration listings only.
+      if (startupData && startupData.type === "marketplace") {
+        toast.error("Positions are only for collaboration startups.");
+        navigate("/dashboard");
       }
     } catch (error) {
-      console.error('Failed to load positions:', error);
-      toast.error('Failed to load positions');
+      console.error("Failed to load positions:", error);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
-  };
+  }, [startupId, navigate]);
+
+  useEffect(() => {
+    loadPositions();
+  }, [loadPositions]);
+
+  const setField = (name, value) =>
+    setNewPosition((prev) => ({ ...prev, [name]: value }));
+
+  const handleInputChange = (e) => setField(e.target.name, e.target.value);
 
   const handleCreatePosition = async (e) => {
     e.preventDefault();
-    
-    if (!newPosition.title.trim() || !newPosition.description.trim() || !newPosition.earn_through || !newPosition.time_commitment) {
-      toast.error('Please fill in all required fields');
+
+    if (
+      !newPosition.title.trim() ||
+      !newPosition.description.trim() ||
+      !newPosition.earn_through ||
+      !newPosition.time_commitment
+    ) {
+      toast.error("Add a title, a description, and both terms.");
       return;
     }
 
+    setCreating(true);
     try {
       await positionAPI.createPosition(startupId, newPosition);
-      toast.success('Position created successfully!');
-      setNewPosition({ title: '', description: '', requirements: '', earn_through: '', time_commitment: '' });
-      setShowCreateForm(false);
+      toast.success("Position posted.");
+      setNewPosition(EMPTY_POSITION);
+      setShowCreate(false);
       loadPositions();
     } catch (error) {
-      console.error('Failed to create position:', error);
-      toast.error('Failed to create position');
-    }
-  };
-
-  const handleTogglePosition = (positionId, isActive, positionTitle) => {
-    if (!isActive) {
-      toast.error('Closed positions cannot be reopened');
-      return;
-    }
-
-    setPositionConfirm({ positionId, positionTitle });
-  };
-
-  const confirmTogglePosition = async () => {
-    if (!positionConfirm) {
-      return;
-    }
-
-    try {
-      setDeletingPosition(true);
-      await positionAPI.closePosition(positionConfirm.positionId);
-      toast.success('Position closed successfully');
-      setPositionConfirm(null);
-      loadPositions();
-    } catch (error) {
-      console.error('Failed to toggle position:', error);
-      toast.error('Failed to update position status');
+      console.error("Failed to create position:", error);
+      toast.error("Couldn't post the position. Please try again.");
     } finally {
-      setDeletingPosition(false);
+      setCreating(false);
     }
   };
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setNewPosition(prev => ({
-      ...prev,
-      [name]: value
-    }));
+  const confirmClose = async () => {
+    if (!closeTarget) return;
+    setWorking(true);
+    try {
+      await positionAPI.closePosition(closeTarget.id);
+      toast.success("Position closed.");
+      setCloseTarget(null);
+      loadPositions();
+    } catch (error) {
+      console.error("Failed to close position:", error);
+      toast.error("Couldn't close the position. Please try again.");
+    } finally {
+      setWorking(false);
+    }
   };
 
-  if (loading) {
-    return (
-      <>
-        <Navbar />
-        <div className={styles.container}>
-          <div className={styles.loading}>Loading positions...</div>
-        </div>
-        <Footer />
-      </>
-    );
-  }
+  const active = positions.filter((p) => p.is_active);
+  const closed = positions.filter((p) => !p.is_active);
+
+  /* `.substring` on a missing description threw and blanked the page. */
+  const blurb = startup?.description
+    ? `${startup.description.slice(0, 150)}${startup.description.length > 150 ? "…" : ""}`
+    : null;
 
   return (
-    <>
+    <div className={styles.page}>
       <Navbar />
-      {deletingPosition && (
-        <div className={styles.progressOverlay}>
-          <div className={styles.progressModal}>
-            <div className={styles.progressSpinner}></div>
-            <p className={styles.progressText}>Processing...</p>
-          </div>
-        </div>
-      )}
-      {positionConfirm && (
-        <div
-          className={styles.confirmOverlay}
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setPositionConfirm(null)}
-        >
-          <div className={styles.confirmCard} onClick={(e) => e.stopPropagation()}>
-            <div className={styles.confirmHeader}>
-              <h4 className={styles.confirmTitle}>Confirm Close</h4>
-              <button
-                type="button"
-                className={styles.confirmClose}
-                onClick={() => setPositionConfirm(null)}
-              >
-                &times;
-              </button>
+
+      <main className={styles.body}>
+        <Container>
+          <div className={styles.head}>
+            <div className={styles.headText}>
+              <h1 className={styles.title}>Positions</h1>
+              {startup?.title && <p className={styles.startupName}>{startup.title}</p>}
+              {blurb && <p className={styles.startupDesc}>{blurb}</p>}
             </div>
-            <div className={styles.confirmWarning}>
-              <span className={styles.confirmWarningIcon}>!</span>
-              <p>
-                Are you sure you want to close "{positionConfirm.positionTitle}"? This action
-                cannot be undone.
-              </p>
-            </div>
-            <div className={styles.confirmActions}>
-              <button
-                type="button"
-                className={styles.confirmCancel}
-                onClick={() => setPositionConfirm(null)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className={styles.confirmDelete}
-                onClick={confirmTogglePosition}
-              >
-                Close Position
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      <div className={styles.container}>
-        <div className={styles.header}>
-          <div className={styles.headerContent}>
-            <h1>Team Recruitment</h1>
-            {startup && (
-              <div className={styles.startupInfo}>
-                <h2>{startup.title}</h2>
-                <p>{startup.description.substring(0, 150)}...</p>
-              </div>
+            {!loading && !failed && (
+              <Button onClick={() => setShowCreate(true)}>Post a position</Button>
             )}
           </div>
-          <button
-            onClick={() => setShowCreateForm(true)}
-            className={styles.createButton}
-          >
-            + Create New Position
-          </button>
-        </div>
 
-        {showCreateForm && (
-          <div className={styles.modal}>
-            <div className={styles.modalContent}>
-              <div className={styles.modalHeader}>
-                <h3>Create New Position</h3>
-                <button
-                  onClick={() => setShowCreateForm(false)}
-                  className={styles.closeButton}
-                >
-                  ×
-                </button>
-              </div>
-              
-              <form onSubmit={handleCreatePosition} className={styles.form}>
-                <div className={styles.formGroup}>
-                  <label>Position Title *</label>
-                  <input
-                    type="text"
-                    name="title"
-                    value={newPosition.title}
-                    onChange={handleInputChange}
-                    placeholder="e.g., Frontend Developer, Marketing Manager"
-                    required
-                  />
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label>Job Description *</label>
-                  <textarea
-                    name="description"
-                    value={newPosition.description}
-                    onChange={handleInputChange}
-                    placeholder="Describe the role, responsibilities, and what you're looking for..."
-                    rows="4"
-                    required
-                  />
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label>Requirements & Qualifications</label>
-                  <textarea
-                    name="requirements"
-                    value={newPosition.requirements}
-                    onChange={handleInputChange}
-                    placeholder="List required skills, experience, education, etc."
-                    rows="3"
-                  />
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label>Earn Through *</label>
-                  <div className={styles.chips}>
-                    {['Equity-Based', 'Revenue Share', 'Paid', 'Unpaid', 'Hybrid'].map(option => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={`${styles.chip} ${newPosition.earn_through === option ? styles.selected : ''}`}
-                        onClick={() => handleInputChange({ target: { name: 'earn_through', value: option } })}
-                      >
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className={styles.formGroup}>
-                  <label>Time Commitment *</label>
-                  <div className={styles.chips}>
-                    {['Full-Time', 'Part-Time', 'Few Hours Daily', 'Weekend Only', 'Flexible', 'Occasional', 'Short-Term'].map(option => (
-                      <button
-                        key={option}
-                        type="button"
-                        className={`${styles.chip} ${newPosition.time_commitment === option ? styles.selected : ''}`}
-                        onClick={() => handleInputChange({ target: { name: 'time_commitment', value: option } })}
-                      >
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className={styles.formActions}>
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateForm(false)}
-                    className={styles.cancelButton}
-                  >
-                    Cancel
-                  </button>
-                  <button type="submit" className={styles.submitButton}>
-                    Create Position
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        <div className={styles.positionsSection}>
-          <div className={styles.sectionHeader}>
-            <h3>All Positions</h3>
-            <p>Manage your team recruitment posts and view applications</p>
-            <div className={styles.positionStats}>
-              <span>Active: {positions.filter(p => p.is_active).length}</span>
-              <span>Closed: {positions.filter(p => !p.is_active).length}</span>
-            </div>
-          </div>
-
-          {positions.length === 0 ? (
-            <div className={styles.emptyState}>
-              <h4>No positions created yet</h4>
-              <p>Create your first team recruitment post to start building your team</p>
-              <button
-                onClick={() => setShowCreateForm(true)}
-                className={styles.primaryButton}
-              >
-                Create First Position
-              </button>
-            </div>
+          {loading ? (
+            <CardSkeletonGrid count={4} />
+          ) : failed ? (
+            <ResultsState
+              variant="error"
+              title="Couldn't load these positions"
+              body="Something went wrong on the way. Try again in a moment."
+              action={<Button onClick={loadPositions}>Try again</Button>}
+            />
+          ) : positions.length === 0 ? (
+            <ResultsState
+              variant="empty"
+              title="No positions yet"
+              body="Post a role and it shows up on the Collaboration page, where people can apply to it."
+              action={<Button onClick={() => setShowCreate(true)}>Post a position</Button>}
+            />
           ) : (
             <>
-              {/* Active Positions */}
-              {positions.filter(p => p.is_active).length > 0 && (
-                <div>
-                  <h4 className={styles.subsectionTitle}>Active Positions</h4>
-                  <div className={styles.positionsGrid}>
-                    {positions.filter(p => p.is_active).map((position) => (
-                      <div key={position.id} className={styles.positionCard}>
-                        <div className={styles.cardHeader}>
-                          <div className={styles.cardTitle}>
-                            <h4>{position.title}</h4>
-                            <span className={`${styles.badge} ${styles.active}`}>
-                              Active
-                            </span>
-                          </div>
-                        </div>
+              <p className={styles.counts}>
+                <span>
+                  <span className={styles.countNum}>{active.length}</span> active
+                </span>
+                <span>
+                  <span className={styles.countNum}>{closed.length}</span> closed
+                </span>
+              </p>
 
-                        <div className={styles.cardContent}>
-                          <p className={styles.description}>{position.description}</p>
-                          
-                          {position.requirements && (
-                            <div className={styles.requirements}>
-                              <strong>Requirements:</strong>
-                              <p>{position.requirements}</p>
-                            </div>
-                          )}
-
-                          {position.earn_through && (
-                            <div className={styles.earnThrough}>
-                              <strong>Compensation:</strong> {position.earn_through}
-                            </div>
-                          )}
-
-                          {position.time_commitment && (
-                            <div className={styles.earnThrough}>
-                              <strong>Commitment:</strong> {position.time_commitment}
-                            </div>
-                          )}
-
-                          <div className={styles.stats}>
-                            <div className={styles.stat}>
-                              <span className={styles.statNumber}>{position.applications_count || 0}</span>
-                              <span className={styles.statLabel}>Applications</span>
-                            </div>
-                            <div className={styles.stat}>
-                              <span className={styles.statNumber}>
-                                {new Date(position.created_at).toLocaleDateString()}
-                              </span>
-                              <span className={styles.statLabel}>Posted</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className={styles.cardActions}>
-                          <Link
-                            to={`/positions/${position.id}/applications`}
-                            className={styles.viewButton}
-                          >
-                            View Applications
-                          </Link>
-                          <button
-                            onClick={() => handleTogglePosition(position.id, position.is_active, position.title)}
-                            className={`${styles.toggleButton} ${styles.closeBtn}`}
-                          >
-                            Close
-                          </button>
-                        </div>
-                      </div>
+              {active.length > 0 && (
+                <section className={styles.group}>
+                  <h2 className={styles.groupTitle}>Open</h2>
+                  <div className={styles.grid}>
+                    {active.map((p) => (
+                      <PositionCard key={p.id} position={p} onClose={setCloseTarget} />
                     ))}
                   </div>
-                </div>
+                </section>
               )}
 
-              {/* Closed Positions */}
-              {positions.filter(p => !p.is_active).length > 0 && (
-                <div style={{ marginTop: '3rem' }}>
-                  <h4 className={styles.subsectionTitle}>Closed Positions</h4>
-                  <div className={styles.positionsGrid}>
-                    {positions.filter(p => !p.is_active).map((position) => (
-                      <div key={position.id} className={styles.positionCard}>
-                        <div className={styles.cardHeader}>
-                          <div className={styles.cardTitle}>
-                            <h4>{position.title}</h4>
-                            <span className={`${styles.badge} ${styles.inactive}`}>
-                              Closed
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className={styles.cardContent}>
-                          <p className={styles.description}>{position.description}</p>
-                          
-                          {position.requirements && (
-                            <div className={styles.requirements}>
-                              <strong>Requirements:</strong>
-                              <p>{position.requirements}</p>
-                            </div>
-                          )}
-
-                          {position.earn_through && (
-                            <div className={styles.earnThrough}>
-                              <strong>Compensation:</strong> {position.earn_through}
-                            </div>
-                          )}
-
-                          {position.time_commitment && (
-                            <div className={styles.earnThrough}>
-                              <strong>Commitment:</strong> {position.time_commitment}
-                            </div>
-                          )}
-
-                          <div className={styles.stats}>
-                            <div className={styles.stat}>
-                              <span className={styles.statNumber}>{position.applications_count || 0}</span>
-                              <span className={styles.statLabel}>Applications</span>
-                            </div>
-                            <div className={styles.stat}>
-                              <span className={styles.statNumber}>
-                                {new Date(position.created_at).toLocaleDateString()}
-                              </span>
-                              <span className={styles.statLabel}>Posted</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className={styles.cardActions}>
-                          <Link
-                            to={`/positions/${position.id}/applications`}
-                            className={styles.viewButton}
-                          >
-                            View Applications
-                          </Link>
-                          <button
-                            disabled
-                            className={`${styles.toggleButton} ${styles.disabledBtn}`}
-                            title="Closed positions cannot be reopened"
-                          >
-                            Closed
-                          </button>
-                        </div>
-                      </div>
+              {closed.length > 0 && (
+                <section className={styles.group}>
+                  <h2 className={styles.groupTitle}>Closed</h2>
+                  <div className={styles.grid}>
+                    {closed.map((p) => (
+                      <PositionCard key={p.id} position={p} onClose={setCloseTarget} />
                     ))}
                   </div>
-                </div>
+                </section>
               )}
             </>
           )}
-        </div>
 
-        <div className={styles.helpSection}>
-          <h3>Tips for Better Recruitment</h3>
-          <div className={styles.tips}>
-            <div className={styles.tip}>
-              <h4>Be Specific</h4>
-              <p>Clearly define the role, responsibilities, and required skills to attract the right candidates.</p>
+          <section className={styles.tips}>
+            <h2 className={styles.tipsTitle}>Writing a role people apply to</h2>
+            <div className={styles.tipGrid}>
+              {TIPS.map((tip) => (
+                <div key={tip.name}>
+                  <h3 className={styles.tipName}>{tip.name}</h3>
+                  <p className={styles.tipBody}>{tip.body}</p>
+                </div>
+              ))}
             </div>
-            <div className={styles.tip}>
-              <h4>Highlight Benefits</h4>
-              <p>Mention equity, learning opportunities, flexible work arrangements, or other perks.</p>
+          </section>
+        </Container>
+      </main>
+
+      <Footer />
+
+      {/* ── Create ──────────────────────────────────────────────────────── */}
+      {showCreate && (
+        <div
+          className={styles.overlay}
+          onClick={() => !creating && setShowCreate(false)}
+        >
+          <div
+            className={styles.dialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sl-new-position"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.dialogHead}>
+              <h2 className={styles.dialogTitle} id="sl-new-position">
+                Post a position
+              </h2>
+              <button
+                type="button"
+                className={styles.dialogClose}
+                onClick={() => setShowCreate(false)}
+                aria-label="Close"
+              >
+                {CloseIcon}
+              </button>
             </div>
-            <div className={styles.tip}>
-              <h4>Set Expectations</h4>
-              <p>Be clear about time commitment, remote/in-person work, and compensation structure.</p>
+
+            <form onSubmit={handleCreatePosition} className={styles.dialogForm}>
+              <div className={cn(styles.dialogBody, styles.fields)}>
+                <Input
+                  label="Title"
+                  type="text"
+                  name="title"
+                  value={newPosition.title}
+                  onChange={handleInputChange}
+                  placeholder="Founding engineer"
+                  required
+                />
+
+                <div className={styles.pair}>
+                  <Input
+                    label="What they'll do"
+                    multiline
+                    rows={3}
+                    name="description"
+                    value={newPosition.description}
+                    onChange={handleInputChange}
+                    placeholder="The work, and what the first few months look like."
+                    required
+                  />
+
+                  <Input
+                    label="Requirements"
+                    optional
+                    multiline
+                    rows={3}
+                    name="requirements"
+                    value={newPosition.requirements}
+                    onChange={handleInputChange}
+                    placeholder="Skills and experience that actually matter here."
+                  />
+                </div>
+
+                <div className={styles.pair}>
+                  <div>
+                    <span className={styles.fieldLabel}>
+                      What they earn<span className={styles.reqMark}>*</span>
+                    </span>
+                    <div className={styles.chips}>
+                      {EARN_THROUGH.map((option) => (
+                        <Chip
+                          key={option}
+                          label={option}
+                          selected={newPosition.earn_through === option}
+                          onClick={() => setField("earn_through", option)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className={styles.fieldLabel}>
+                      Time commitment<span className={styles.reqMark}>*</span>
+                    </span>
+                    <div className={styles.chips}>
+                      {TIME_COMMITMENT.map((option) => (
+                        <Chip
+                          key={option}
+                          label={option}
+                          selected={newPosition.time_commitment === option}
+                          onClick={() => setField("time_commitment", option)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.dialogActions}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setShowCreate(false)}
+                  disabled={creating}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" loading={creating}>
+                  Post position
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── Close confirmation ──────────────────────────────────────────── */}
+      {closeTarget && (
+        <div
+          className={styles.overlay}
+          onClick={() => !working && setCloseTarget(null)}
+        >
+          <div
+            className={cn(styles.dialog, styles.dialogSm)}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sl-close-position"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.dialogHead}>
+              <h2 className={styles.dialogTitle} id="sl-close-position">
+                Close this position?
+              </h2>
+            </div>
+
+            <div className={styles.dialogBody}>
+              <p className={styles.dialogText}>
+                “{closeTarget.title}” stops accepting applications. The ones
+                already in stay where they are.
+              </p>
+              <p className={styles.dialogWarn}>
+                A closed position cannot be reopened.
+              </p>
+            </div>
+
+            <div className={styles.dialogActions}>
+              <Button
+                variant="secondary"
+                onClick={() => setCloseTarget(null)}
+                disabled={working}
+              >
+                Keep it open
+              </Button>
+              <Button variant="danger" onClick={confirmClose} loading={working}>
+                Close position
+              </Button>
             </div>
           </div>
         </div>
-      </div>
-      <Footer />
-    </>
+      )}
+    </div>
   );
 };
 

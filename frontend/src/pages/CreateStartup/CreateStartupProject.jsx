@@ -1,155 +1,207 @@
-import React, { useState } from 'react';
-import { Navbar } from '../../components/Navbar/Navbar';
-import { Footer } from '../../components/Footer/Footer';
-import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
-import { useAuth } from '../../contexts/AuthContext';
-import apiClient from '../../utils/axiosConfig';
-import { debugAuthStatus } from '../../utils/authDebug';
-import './CreateStartup.css';
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import { useAuth } from "../../contexts/AuthContext";
+import apiClient from "../../utils/axiosConfig";
+import { debugAuthStatus } from "../../utils/authDebug";
+import WizardLayout from "../../components/layout/WizardLayout";
+import { Button, Chip, Input } from "../../components/ui";
+import cn from "../../utils/cn";
+import styles from "./CreateStartupProject.module.css";
 
-/* ─── Static data ─────────────────────────────────────────────────────────── */
+/* ─── Static data (unchanged values — the API stores these strings) ─────── */
+
 const CATEGORIES = [
-  { value: 'saas', label: 'SaaS' },
-  { value: 'marketplace', label: 'Marketplace' },
-  { value: 'ecommerce', label: 'Ecommerce' },
-  { value: 'agency', label: 'Agency' },
-  { value: 'subscription', label: 'Subscription' },
-  { value: 'social_platform', label: 'Social Platform' },
-  { value: 'other', label: 'Other' },
+  { value: "saas", label: "SaaS" },
+  { value: "marketplace", label: "Marketplace" },
+  { value: "ecommerce", label: "Ecommerce" },
+  { value: "agency", label: "Agency" },
+  { value: "subscription", label: "Subscription" },
+  { value: "social_platform", label: "Social Platform" },
+  { value: "other", label: "Other" },
 ];
 
 const STAGES = [
-  'Idea Stage', 'Pre-MVP', 'MVP Built',
-  'Early Traction', 'Product-Market Fit', 'Growth Stage', 'Fundraising Stage'
+  "Idea Stage",
+  "Pre-MVP",
+  "MVP Built",
+  "Early Traction",
+  "Product-Market Fit",
+  "Growth Stage",
+  "Fundraising Stage",
 ];
 
 const INDUSTRIES = [
-  'Fintech', 'HealthTech', 'EdTech', 'LegalTech', 'Real Estate',
-  'AI / ML', 'Web3 / Crypto', 'Media', 'Gaming',
-  'Robotics / Hardware', 'Logistics', 'Other'
+  "Fintech",
+  "HealthTech",
+  "EdTech",
+  "LegalTech",
+  "Real Estate",
+  "AI / ML",
+  "Web3 / Crypto",
+  "Media",
+  "Gaming",
+  "Robotics / Hardware",
+  "Logistics",
+  "Other",
 ];
 
+const TOTAL_STEPS = 3;
+const MIN_TITLE = 5;
+const MIN_DESCRIPTION = 20;
 
-
-/* ─── Helpers ─────────────────────────────────────────────────────────────── */
-const Field = ({ label, required, error, children }) => (
-  <div className="cs-section" style={{ marginBottom: '1rem' }}>
-    <label className="cs-label">
-      {label}{required && <span>*</span>}
-    </label>
-    {children}
-    {error && <span className="cs-error">{error}</span>}
-  </div>
+const LockIcon = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M7 11V8a5 5 0 0 1 10 0v3"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
+    <rect
+      x="4"
+      y="11"
+      width="16"
+      height="10"
+      rx="2"
+      stroke="currentColor"
+      strokeWidth="2"
+    />
+  </svg>
 );
 
-/* ─── Main component ──────────────────────────────────────────────────────── */
+function Group({ label, required, hint, error, children }) {
+  return (
+    <fieldset className={styles.group}>
+      <legend className={styles.legend}>
+        {label}
+        {required && <span className={styles.req}>*</span>}
+      </legend>
+      {hint && <p className={styles.hint}>{hint}</p>}
+      {children}
+      {error && <span className={styles.error}>{error}</span>}
+    </fieldset>
+  );
+}
+
+function Counter({ value, min }) {
+  const len = value.trim().length;
+  const met = len >= min;
+  return (
+    <span className={cn(styles.counter, met && styles.counterMet)}>
+      {met ? `${len} characters` : `${len} of ${min} characters minimum`}
+    </span>
+  );
+}
+
 const CreateStartupProject = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
-  const [dir, setDir] = useState('forward');
-
-  const TOTAL_STEPS = 3;
-
-  /* unchanged formData structure — same fields, same API payload */
-  const [formData, setFormData] = useState({
-    title: '',
-    role_title: '',
-    description: '',
-    field: '',
-    website_url: '',
-    stage: '',
-    revenue: '',
-    profit: '',
-    asking_price: '',
-    ttm_revenue: '',
-    ttm_profit: '',
-    last_month_revenue: '',
-    last_month_profit: '',
-    type: 'collaboration',
-    phase: '',
-    team_size: 'Just Me',
-    category: 'saas',
-  });
-
+  const [direction, setDirection] = useState("forward");
   const [errors, setErrors] = useState({});
 
-  /* ── Input handlers (same as original) ── */
-  const set = (name, value) =>
-    setFormData(prev => ({ ...prev, [name]: value }));
+  /* Same fields and the same API payload as before. */
+  const [formData, setFormData] = useState({
+    title: "",
+    role_title: "",
+    description: "",
+    field: "",
+    website_url: "",
+    stage: "",
+    revenue: "",
+    profit: "",
+    asking_price: "",
+    ttm_revenue: "",
+    ttm_profit: "",
+    last_month_revenue: "",
+    last_month_profit: "",
+    type: "collaboration",
+    phase: "",
+    team_size: "Just Me",
+    category: "saas",
+  });
 
-  const handleInputChange = (e) =>
+  const set = (name, value) => setFormData((prev) => ({ ...prev, [name]: value }));
+  const clearError = (name) => setErrors((prev) => ({ ...prev, [name]: undefined }));
+  const handleInputChange = (e) => {
     set(e.target.name, e.target.value);
+    clearError(e.target.name);
+  };
 
-  /* ── Per-step validation ── */
+  /* One chip list now drives both stage fields.
+
+     The model has `stages` (a JSON list) and `phase` (a string), and every
+     screen that displays or filters a startup reads `phase` — the
+     Collaboration filter offers exactly the STAGES values below. The old form
+     put the chosen stage in `stages` and asked separately for a free-text
+     `phase` ("e.g. Seed Stage, Series A"), so the value the browse pages read
+     was whatever the founder happened to type, and the chip never showed up
+     anywhere. Writing both keeps old rows working and makes new ones filter. */
+  const selectStage = (value) => {
+    setFormData((prev) => ({ ...prev, stage: value, phase: value }));
+    clearError("stage");
+  };
+
+  /* ── Per-step validation (same rules) ── */
   const validateStep = (s) => {
     const e = {};
     if (s === 1) {
-      if (!formData.title || formData.title.trim().length < 5)
-        e.title = 'Startup name must be at least 5 characters.';
-      if (!formData.description || formData.description.trim().length < 20)
-        e.description = 'Description must be at least 20 characters.';
-      if (!formData.field.trim())
-        e.field = 'Field / Industry is required.';
+      if (!formData.title || formData.title.trim().length < MIN_TITLE)
+        e.title = `Startup name must be at least ${MIN_TITLE} characters.`;
+      if (!formData.description || formData.description.trim().length < MIN_DESCRIPTION)
+        e.description = `Description must be at least ${MIN_DESCRIPTION} characters.`;
+      if (!formData.field.trim()) e.field = "Pick the industry you work in.";
     }
     if (s === 2) {
-      if (!formData.stage)
-        e.stage = 'Please select a startup stage.';
-      if (!formData.phase.trim())
-        e.phase = 'Current phase is required.';
-      if (!formData.team_size.trim())
-        e.team_size = 'Team size is required.';
-      if (formData.website_url.trim()) {
-        try {
-          new URL(formData.website_url.trim().startsWith('http') ? formData.website_url : `https://${formData.website_url}`);
-          // Django requires proper URL scheme
-          if (!/^https?:\/\//i.test(formData.website_url.trim())) {
-             e.website_url = 'URL must start with http:// or https://';
-          }
-        } catch (_) {
-          e.website_url = 'Please enter a valid website URL.';
-        }
+      if (!formData.stage) e.stage = "Pick the stage you're at.";
+      if (!formData.team_size.trim()) e.team_size = "Team size is required.";
+      if (formData.website_url.trim() && !/^https?:\/\//i.test(formData.website_url.trim())) {
+        // Django's URLValidator rejects a bare domain.
+        e.website_url = "Start the address with http:// or https://";
       }
     }
-    /*
-    if (s === 3 && formData.type === 'marketplace') {
-      if (!formData.revenue.trim()) e.revenue = 'Current revenue is required.';
-      if (!formData.profit.trim()) e.profit = 'Current profit is required.';
-      if (!formData.asking_price.trim()) e.asking_price = 'Asking price is required.';
-      if (!formData.ttm_revenue.trim()) e.ttm_revenue = 'TTM revenue is required.';
-      if (!formData.ttm_profit.trim()) e.ttm_profit = 'TTM profit is required.';
-      if (!formData.last_month_revenue.trim()) e.last_month_revenue = 'Last month revenue is required.';
-      if (!formData.last_month_profit.trim()) e.last_month_profit = 'Last month profit is required.';
-    }
-    */
     return e;
   };
 
-  /* ── Navigation ── */
   const goNext = () => {
     const e = validateStep(step);
-    if (Object.keys(e).length) { setErrors(e); return; }
+    if (Object.keys(e).length) {
+      setErrors(e);
+      return;
+    }
     setErrors({});
-    setDir('forward');
-    setStep(s => s + 1);
+    setDirection("forward");
+    setStep((s) => s + 1);
   };
 
   const goBack = () => {
     setErrors({});
-    setDir('back');
-    setStep(s => s - 1);
+    setDirection("back");
+    setStep((s) => s - 1);
   };
 
-  /* ── Submit (same logic as original) ── */
+  const goToStep = (target) => {
+    setErrors({});
+    setDirection("back");
+    setStep(target);
+  };
+
+  /* ── Submit (payload unchanged) ── */
   const handleSubmit = async () => {
-    const e = validateStep(3);
-    if (Object.keys(e).length) { setErrors(e); return; }
+    const e = { ...validateStep(1), ...validateStep(2) };
+    if (Object.keys(e).length) {
+      setErrors(e);
+      setDirection("back");
+      setStep(e.title || e.description || e.field ? 1 : 2);
+      return;
+    }
 
     if (!user || !user.id) {
-      toast.error('Please login first to create a startup');
-      navigate('/login');
+      toast.error("Please log in first to create a startup.");
+      navigate("/login");
       return;
     }
 
@@ -162,44 +214,43 @@ const CreateStartupProject = () => {
         role_title: formData.role_title,
         description: formData.description,
         field: formData.field,
-        website_url: formData.website_url || '',
+        website_url: formData.website_url || "",
         stages: formData.stage ? [formData.stage] : [],
-        revenue: formData.revenue || '',
-        profit: formData.profit || '',
-        asking_price: formData.asking_price || '',
-        ttm_revenue: formData.ttm_revenue || '',
-        ttm_profit: formData.ttm_profit || '',
-        last_month_revenue: formData.last_month_revenue || '',
-        last_month_profit: formData.last_month_profit || '',
+        revenue: formData.revenue || "",
+        profit: formData.profit || "",
+        asking_price: formData.asking_price || "",
+        ttm_revenue: formData.ttm_revenue || "",
+        ttm_profit: formData.ttm_profit || "",
+        last_month_revenue: formData.last_month_revenue || "",
+        last_month_profit: formData.last_month_profit || "",
         type: formData.type,
-        phase: formData.phase || '',
-        team_size: formData.team_size || '',
-        time_commitment: formData.time_commitment || '',
-        category: formData.category || 'other',
+        phase: formData.phase || "",
+        team_size: formData.team_size || "",
+        time_commitment: formData.time_commitment || "",
+        category: formData.category || "other",
       };
 
-      await apiClient.post('/api/startups', cleanedFormData);
-      toast.success('Startup created successfully!');
-      navigate('/dashboard');
+      await apiClient.post("/api/startups", cleanedFormData);
+      toast.success("Startup created.");
+      navigate("/dashboard");
     } catch (error) {
-      console.error('Startup creation error:', error);
-      let msg = 'Failed to create startup. Please try again.';
-      if (error.response?.data) {
-        const d = error.response.data;
-        if (typeof d === 'string' && d.includes('AnonymousUser')) {
-          msg = 'Authentication failed. Please log in and try again.';
+      console.error("Startup creation error:", error);
+      let msg = "Couldn't create the startup. Please try again.";
+      const d = error.response?.data;
+      if (d) {
+        if (typeof d === "string" && d.includes("AnonymousUser")) {
+          msg = "Your session expired. Please log in and try again.";
         } else if (d.message) {
           msg = d.message;
         } else if (d.error) {
           msg = d.error;
         } else if (d.detail) {
           msg = d.detail;
-        } else if (typeof d === 'object') {
-          // Extract first field error if DRF serializer errors are returned
+        } else if (typeof d === "object") {
           const firstKey = Object.keys(d)[0];
           if (firstKey && Array.isArray(d[firstKey])) {
             msg = `${firstKey}: ${d[firstKey][0]}`;
-          } else if (firstKey && typeof d[firstKey] === 'string') {
+          } else if (firstKey && typeof d[firstKey] === "string") {
             msg = `${firstKey}: ${d[firstKey]}`;
           }
         }
@@ -212,355 +263,225 @@ const CreateStartupProject = () => {
     }
   };
 
-  /* ── Derived ── */
-  const progressPct = Math.round((step / TOTAL_STEPS) * 100);
-  const animClass = dir === 'back' ? 'cs-step-back' : 'cs-step';
-  const isMarketplace = formData.type === 'marketplace';
+  const categoryLabel =
+    CATEGORIES.find((c) => c.value === formData.category)?.label || formData.category;
 
-  /* ──────────────────────────────────────────────────────────────────────── */
+  const HEADINGS = {
+    1: {
+      title: "Tell us about your startup",
+      subtitle:
+        "The name, what you're building and who it's for. This is what people see first when they come across your listing.",
+    },
+    2: {
+      title: "Stage and setup",
+      subtitle: "Where the startup is today, so the right people find it.",
+    },
+    3: {
+      title: "Ready to publish?",
+      subtitle:
+        "Check it over. You can edit any of this from your dashboard after it goes live.",
+    },
+  };
+
   return (
-    <>
-      <Navbar />
-      <div className="cs-page">
-        {/* Fixed progress bar */}
-        <div className="cs-topbar">
-          <div className="cs-topbar-fill" style={{ width: `${progressPct}%` }} />
-        </div>
+    <WizardLayout
+      step={step}
+      totalSteps={TOTAL_STEPS}
+      direction={direction}
+      title={HEADINGS[step].title}
+      subtitle={HEADINGS[step].subtitle}
+      footer={
+        step === 1 ? (
+          <>
+            <Button variant="ghost" onClick={() => navigate("/dashboard")}>
+              Cancel
+            </Button>
+            <Button size="lg" onClick={goNext}>
+              Continue
+            </Button>
+          </>
+        ) : step === 2 ? (
+          <>
+            <Button variant="ghost" onClick={goBack}>
+              Back
+            </Button>
+            <Button size="lg" onClick={goNext}>
+              Continue
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" onClick={goBack} disabled={loading}>
+              Back
+            </Button>
+            <Button size="lg" onClick={handleSubmit} loading={loading}>
+              Create startup
+            </Button>
+          </>
+        )
+      }
+    >
+      {/* ══ Step 1 — basics ═══════════════════════════════════════════════ */}
+      {step === 1 && (
+        <>
+          <Group label="Startup name" required error={errors.title}>
+            <Input
+              type="text"
+              name="title"
+              value={formData.title}
+              onChange={handleInputChange}
+              placeholder="TechFlow"
+            />
+            <Counter value={formData.title} min={MIN_TITLE} />
+          </Group>
 
-        <div className="cs-wrapper">
-          <p className="cs-step-label">Step {step} of {TOTAL_STEPS}</p>
-
-          {/* ══ STEP 1: Basics ══════════════════════════════════════════════ */}
-          {step === 1 && (
-            <div key="s1" className={`cs-card ${animClass}`}>
-              <h1 className="cs-title">Tell Us About Your Startup</h1>
-              <p className="cs-subtitle">
-                Give us the core details so we can position your startup correctly.
-              </p>
-
-              {/* Startup name */}
-              <div className="cs-section">
-                <div className="cs-section-heading">
-                  <span>✨</span> Startup Name*
-                </div>
-                <input
-                  className="cs-input"
-                  type="text"
-                  name="title"
-                  value={formData.title}
-                  onChange={handleInputChange}
-                  placeholder="e.g. TechFlow, BuildBridge"
+          <Group
+            label="Business model"
+            hint="How the startup makes money. Pick the closest fit."
+          >
+            <div className={styles.chips}>
+              {CATEGORIES.map((cat) => (
+                <Chip
+                  key={cat.value}
+                  label={cat.label}
+                  selected={formData.category === cat.value}
+                  onClick={() => set("category", cat.value)}
                 />
-                {errors.title && <span className="cs-error">{errors.title}</span>}
-              </div>
-
-              {/* Category */}
-              <div className="cs-section">
-                <div className="cs-section-heading">
-                  <span>🏷️</span> Business Model
-                </div>
-                <div className="cs-chips">
-                  {CATEGORIES.map(cat => (
-                    <button
-                      key={cat.value}
-                      type="button"
-                      className={`cs-chip${formData.category === cat.value ? ' selected' : ''}`}
-                      onClick={() => set('category', cat.value)}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="cs-divider" />
-
-              {/* Description */}
-              <div className="cs-section">
-                <div className="cs-section-heading">
-                  <span>📝</span> Startup Description*
-                </div>
-                <textarea
-                  className="cs-textarea"
-                  name="description"
-                  value={formData.description}
-                  onChange={handleInputChange}
-                  placeholder="Describe what your startup does, who it's for, and what problem it solves."
-                  rows={4}
-                />
-                {errors.description && <span className="cs-error">{errors.description}</span>}
-              </div>
-
-              {/* Field / Industry */}
-              <div className="cs-section">
-                <div className="cs-section-heading">
-                  <span>🏢</span> Field / Industry
-                </div>
-                <div className="cs-chips">
-                  {INDUSTRIES.map(ind => (
-                    <button
-                      key={ind}
-                      type="button"
-                      className={`cs-chip${formData.field === ind ? ' selected' : ''}`}
-                      onClick={() => { set('field', ind); setErrors(p => ({ ...p, field: undefined })); }}
-                    >
-                      {ind}
-                    </button>
-                  ))}
-                </div>
-                {errors.field && <span className="cs-error">{errors.field}</span>}
-              </div>
-
-              <div className="cs-nav">
-                <button
-                  type="button"
-                  className="cs-back-btn"
-                  onClick={() => navigate('/dashboard')}
-                >
-                  ✕ Cancel
-                </button>
-                <button type="button" className="cs-next-btn" onClick={goNext}>
-                  Continue →
-                </button>
-              </div>
+              ))}
             </div>
-          )}
+          </Group>
 
-          {/* ══ STEP 2: Stage & Type ════════════════════════════════════════ */}
-          {step === 2 && (
-            <div key="s2" className={`cs-card ${animClass}`}>
-              <h1 className="cs-title">Stage &amp; Setup</h1>
-              <p className="cs-subtitle">
-                Where is your startup now, and what are you looking for?
-              </p>
+          <Group label="What are you building?" required error={errors.description}>
+            <Input
+              multiline
+              rows={5}
+              name="description"
+              value={formData.description}
+              onChange={handleInputChange}
+              placeholder="What the product does, who it's for, and the problem it solves."
+            />
+            <Counter value={formData.description} min={MIN_DESCRIPTION} />
+          </Group>
 
-              {/* Startup stage */}
-              <div className="cs-section">
-                <div className="cs-section-heading">
-                  <span>🚀</span> Stage of Your Startup
-                </div>
-                <div className="cs-chips">
-                  {STAGES.map(s => (
-                    <button
-                      key={s}
-                      type="button"
-                      className={`cs-chip${formData.stage === s ? ' selected' : ''}`}
-                      onClick={() => { set('stage', s); setErrors(p => ({ ...p, stage: undefined })); }}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-                {errors.stage && <span className="cs-error">{errors.stage}</span>}
-              </div>
-
-              <div className="cs-divider" />
-
-              {/* Startup type — big cards */}
-              <div className="cs-section">
-                <div className="cs-section-heading">
-                  <span>📋</span> Startup Type
-                </div>
-                <div className="cs-type-grid" style={{ gridTemplateColumns: '1fr' }}>
-                  {/* Coming Soon: For Sale Marketplace
-                  <div
-                    className={`cs-type-card cs-type-card--disabled`}
-                    style={{ cursor: 'not-allowed', opacity: 0.5, position: 'relative' }}
-                    title="Coming Soon — For Sale feature is not available yet"
-                  >
-                    <span style={{
-                      position: 'absolute', top: '0.5rem', right: '0.5rem',
-                      background: '#ef4444', color: '#fff',
-                      fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.05em',
-                      padding: '2px 6px', borderRadius: '4px', textTransform: 'uppercase'
-                    }}>Coming Soon</span>
-                    <div className="cs-type-icon">🏪</div>
-                    <div className="cs-type-name" style={{ color: '#ef4444' }}>For Sale</div>
-                    <div className="cs-type-desc">
-                      List your startup on the marketplace to find buyers or investors.
-                    </div>
-                  </div>
-                  */}
-                  <div
-                    className="cs-type-card selected"
-                    style={{ textAlign: 'center', cursor: 'default' }}
-                  >
-                    <div className="cs-type-icon">🤝</div>
-                    <div className="cs-type-name">Collaboration</div>
-                    <div className="cs-type-desc">
-                      Looking for co-founders, developers, or team members to join.
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="cs-divider" />
-
-              {/* Website + Phase */}
-              <div className="cs-row">
-                <Field label="Website URL" error={errors.website_url}>
-                  <input
-                    className="cs-input"
-                    type="url"
-                    name="website_url"
-                    value={formData.website_url}
-                    onChange={handleInputChange}
-                    placeholder="https://yourstartup.com"
-                  />
-                </Field>
-                <Field label="Current Phase" required error={errors.phase}>
-                  <input
-                    className="cs-input"
-                    type="text"
-                    name="phase"
-                    value={formData.phase}
-                    onChange={handleInputChange}
-                    placeholder="e.g., Seed Stage, Series A"
-                  />
-                </Field>
-              </div>
-
-              {/* Team size */}
-              <Field
-                label={formData.type === 'collaboration' ? 'Current Team Size' : 'Team Size'}
-                required
-                error={errors.team_size}
-              >
-                <input
-                  className="cs-input"
-                  type="text"
-                  name="team_size"
-                  value={formData.team_size}
-                  onChange={handleInputChange}
-                  placeholder="Just Me"
-                  disabled
-                  title="Disabled: Team size will update automatically as you add members."
-                  style={{ cursor: 'not-allowed', opacity: 0.7 }}
+          <Group label="Industry" required error={errors.field}>
+            <div className={styles.chips}>
+              {INDUSTRIES.map((ind) => (
+                <Chip
+                  key={ind}
+                  label={ind}
+                  selected={formData.field === ind}
+                  onClick={() => {
+                    set("field", ind);
+                    clearError("field");
+                  }}
                 />
-              </Field>
-              
-
-
-              <div className="cs-nav">
-                <button type="button" className="cs-back-btn" onClick={goBack}>
-                  ← Back
-                </button>
-                <button type="button" className="cs-next-btn" onClick={goNext}>
-                  Continue →
-                </button>
-              </div>
+              ))}
             </div>
-          )}
+          </Group>
+        </>
+      )}
 
-          {/* ══ STEP 3: Financials (marketplace) OR Confirm (collaboration) ═ */}
-          {step === 3 && (
-            <div key="s3" className={`cs-card ${animClass}`}>
-              {/* Preserved Code for Marketplace Phase 2 */}
-              {false && (
-                <>
-                  <h1 className="cs-title">Financial Details</h1>
-                  <p className="cs-subtitle">
-                    Accurate numbers build trust with buyers. All values are private until published.
-                  </p>
+      {/* ══ Step 2 — stage and setup ══════════════════════════════════════ */}
+      {step === 2 && (
+        <>
+          <Group
+            label="Stage"
+            required
+            hint="This is how your startup is filtered on the browse pages, so pick the one that matches today — not where you're heading."
+            error={errors.stage}
+          >
+            <div className={styles.chips}>
+              {STAGES.map((s) => (
+                <Chip
+                  key={s}
+                  label={s}
+                  selected={formData.stage === s}
+                  onClick={() => selectStage(s)}
+                />
+              ))}
+            </div>
+          </Group>
 
-                  <div className="cs-row">
-                    <Field label="Current Revenue" required error={errors.revenue}>
-                      <input className="cs-input" type="text" name="revenue"
-                        value={formData.revenue} onChange={handleInputChange}
-                        placeholder="e.g., $10,000/month" />
-                    </Field>
-                    <Field label="Current Profit" required error={errors.profit}>
-                      <input className="cs-input" type="text" name="profit"
-                        value={formData.profit} onChange={handleInputChange}
-                        placeholder="e.g., $5,000/month" />
-                    </Field>
-                  </div>
-
-                  <div className="cs-row">
-                    <Field label="Asking Price" required error={errors.asking_price}>
-                      <input className="cs-input" type="text" name="asking_price"
-                        value={formData.asking_price} onChange={handleInputChange}
-                        placeholder="e.g., $100,000" />
-                    </Field>
-                    <Field label="TTM Revenue" required error={errors.ttm_revenue}>
-                      <input className="cs-input" type="text" name="ttm_revenue"
-                        value={formData.ttm_revenue} onChange={handleInputChange}
-                        placeholder="e.g., $120,000" />
-                    </Field>
-                  </div>
-
-                  <div className="cs-row">
-                    <Field label="TTM Profit" required error={errors.ttm_profit}>
-                      <input className="cs-input" type="text" name="ttm_profit"
-                        value={formData.ttm_profit} onChange={handleInputChange}
-                        placeholder="e.g., $60,000" />
-                    </Field>
-                    <Field label="Last Month Revenue" required error={errors.last_month_revenue}>
-                      <input className="cs-input" type="text" name="last_month_revenue"
-                        value={formData.last_month_revenue} onChange={handleInputChange}
-                        placeholder="e.g., $12,000" />
-                    </Field>
-                  </div>
-
-                  <Field label="Last Month Profit" required error={errors.last_month_profit}>
-                    <input className="cs-input" type="text" name="last_month_profit"
-                      value={formData.last_month_profit} onChange={handleInputChange}
-                      placeholder="e.g., $6,000" />
-                  </Field>
-                </>
-              )}
-
-              {/* Collaboration — no financials, just confirm */}
-              <>
-                <h1 className="cs-title">Ready to Publish?</h1>
-                <p className="cs-subtitle">
-                  Review your startup details and create your collaboration listing.
+          <Group label="Listing type">
+            <div className={styles.locked}>
+              <span className={styles.lockedMark}>{LockIcon}</span>
+              <div className={styles.lockedBody}>
+                <p className={styles.lockedTitle}>Collaboration</p>
+                <p className={styles.lockedText}>
+                  You&apos;re listing to find co-founders, engineers and other
+                  people to build with. Listing a startup for sale is coming
+                  later.
                 </p>
-                <div style={{
-                  background: '#f5f3ff', borderRadius: '12px',
-                  padding: '1.25rem 1.5rem', marginBottom: '1rem',
-                }}>
-                  {[
-                    ['Startup', formData.title],
-                    ['Business Model', formData.category?.toUpperCase()],
-                    ['Industry', formData.field],
-                    ['Stage', formData.stage],
-                    ['Phase', formData.phase],
-                    ['Team size', formData.team_size],
-                    ['Website', formData.website_url || '—'],
-                  ].map(([k, v]) => (
-                    <div key={k} style={{
-                      display: 'flex', justifyContent: 'space-between',
-                      padding: '0.4rem 0', borderBottom: '1px solid #e0e7ff',
-                      fontSize: '0.85rem',
-                    }}>
-                      <span style={{ color: '#6b7280', fontWeight: 600 }}>{k}</span>
-                      <span style={{ color: '#1f2937', fontWeight: 500 }}>{v}</span>
-                    </div>
-                  ))}
-                </div>
-              </>
-
-              <div className="cs-nav">
-                <button type="button" className="cs-back-btn" onClick={goBack}>
-                  ← Back
-                </button>
-                <button
-                  type="button"
-                  className="cs-next-btn cs-submit-btn"
-                  onClick={handleSubmit}
-                  disabled={loading}
-                >
-                  {loading
-                    ? <><div className="cs-spinner" /> Creating...</>
-                    : '🚀 Create Startup'}
-                </button>
               </div>
             </div>
-          )}
-        </div>
-      </div>
-    </>
+          </Group>
+
+          <div className={styles.row}>
+            <Input
+              label="Website"
+              optional
+              type="url"
+              name="website_url"
+              value={formData.website_url}
+              onChange={handleInputChange}
+              placeholder="https://yourstartup.com"
+              error={errors.website_url}
+            />
+            <Input
+              label="Team size"
+              type="text"
+              name="team_size"
+              value={formData.team_size}
+              readOnly
+              hint="Counts up on its own as people join."
+            />
+          </div>
+        </>
+      )}
+
+      {/* ══ Step 3 — review ═══════════════════════════════════════════════ */}
+      {step === 3 && (
+        <>
+          <div className={styles.review}>
+            {[
+              ["Startup", formData.title, 1],
+              ["Business model", categoryLabel, 1],
+              ["Industry", formData.field, 1],
+              ["Stage", formData.stage, 2],
+              ["Team size", formData.team_size, null],
+              ["Website", formData.website_url, 2],
+            ].map(([key, value, fromStep]) => (
+              <div key={key} className={styles.reviewRow}>
+                <span className={styles.reviewKey}>
+                  {key}
+                  {/* Team size is set by the platform, so it has no step to
+                      jump back to. */}
+                  {fromStep && (
+                    <button
+                      type="button"
+                      className={styles.editLink}
+                      onClick={() => goToStep(fromStep)}
+                    >
+                      Edit
+                    </button>
+                  )}
+                </span>
+                <span
+                  className={cn(styles.reviewValue, !value && styles.reviewEmpty)}
+                >
+                  {value || "Not set"}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <p className={styles.reviewNote}>
+            New listings are reviewed before they appear publicly. You can post
+            positions as soon as the startup is created.
+          </p>
+        </>
+      )}
+    </WizardLayout>
   );
 };
 

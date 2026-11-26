@@ -1,642 +1,175 @@
-.container {
-  max-width: 1250px;
-  margin: 0 auto;
-  padding: 100px 20px 60px;
-  min-height: 80vh;
-}
+/* ============================================================================
+   Startup applications
+   ----------------------------------------------------------------------------
+   Every application to one startup, grouped under the position it was for.
+   ========================================================================= */
 
-.loading, .error, .emptyState {
-  text-align: center;
-  padding: 4rem 2rem;
-  color: #6b7280;
-}
-
-.header {
-  margin-bottom: 3rem;
-}
-
-.backLink {
-  color: #6366f1;
-  text-decoration: none;
-  font-weight: 500;
-  display: inline-block;
-  margin-bottom: 1rem;
-  transition: transform 0.2s;
-}
-
-.backLink:hover {
-  transform: translateX(-5px);
-}
-
-.header h1 {
-  font-size: 2.25rem;
-  font-weight: 800;
-  color: #111827;
-}
-
-.positionsContainer {
+.page {
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 4rem;
+  background-color: var(--sl-bg);
+  color: var(--sl-text);
 }
 
-.positionGroup {
-  background: #fcfcfd;
-  border-radius: 32px;
-  padding: 2.5rem;
-  border: 1px solid #f3f4f6;
+.body {
+  flex: 1;
+  padding-top: calc(var(--sl-navbar-height) + var(--sl-space-10));
+  padding-bottom: var(--sl-space-20);
 }
 
-.positionHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid #f1f5f9;
-}
-
-.positionTitleRow {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.positionTitle {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-}
-
-.filledBadge {
-  background: #fef2f2;
-  color: #ef4444;
-  padding: 0.35rem 0.85rem;
-  border-radius: 2rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  border: 1px solid #fee2e2;
-  white-space: nowrap;
+.back {
   display: inline-flex;
   align-items: center;
+  gap: var(--sl-space-2);
+  margin-bottom: var(--sl-space-5);
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-medium);
+  color: var(--sl-text-muted);
+  border-radius: var(--sl-radius-xs);
+  transition: color var(--sl-duration-fast) var(--sl-ease-out);
 }
 
-.viewPositionLink {
-  color: #6366f1;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 0.9rem;
-  display: inline-block;
-  margin-top: 0.5rem;
+.back:hover {
+  color: var(--sl-text);
 }
 
-.viewPositionLink:hover {
+.back svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.title {
+  font-size: clamp(1.625rem, 3.2vw, var(--sl-text-3xl));
+  font-weight: var(--sl-weight-bold);
+  letter-spacing: var(--sl-tracking-display);
+  line-height: var(--sl-leading-tight);
+  color: var(--sl-text);
+}
+
+.lede {
+  margin-top: var(--sl-space-2);
+  font-size: var(--sl-text-md);
+  color: var(--sl-text-muted);
+}
+
+.results {
+  margin-top: var(--sl-space-8);
+}
+
+/* ── Position group ────────────────────────────────────────────────────── */
+
+.group {
+  margin-bottom: var(--sl-space-12);
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sl-space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--sl-space-4);
+  padding-bottom: var(--sl-space-3);
+  border-bottom: 1px solid var(--sl-border-faint);
+}
+
+.groupTitleRow {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-3);
+  min-width: 0;
+}
+
+.groupTitle {
+  font-size: var(--sl-text-lg);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+  min-width: 0;
+}
+
+.groupCount {
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text-muted);
+}
+
+.groupLink {
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-medium);
+  color: var(--sl-electric-300);
+  white-space: nowrap;
+  border-radius: var(--sl-radius-xs);
+}
+
+.groupLink:hover {
+  color: var(--sl-electric-400);
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.applicationsList {
+.list {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: var(--sl-space-5);
 }
 
-.moreIndicator {
-  text-align: center;
-  padding: 1.5rem 0 0.5rem;
-}
+/* ── Confirmation ──────────────────────────────────────────────────────── */
 
-.moreLink {
-  color: #6366f1;
-  text-decoration: none;
-  font-weight: 700;
-  font-size: 0.95rem;
-  padding: 0.75rem 1.5rem;
-  border: 1.5px dashed #e0e7ff;
-  border-radius: 12px;
-  background: #f5f7ff;
-  display: inline-block;
-  transition: all 0.2s;
-}
-
-.moreLink:hover {
-  background: #eef2ff;
-  border-color: #6366f1;
-  transform: translateY(-2px);
-}
-
-/* Application Card */
-.applicationCard {
-  background: white;
-  border-radius: 24px;
-  padding: 2rem;
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.03);
-  border: 1px solid #f1f5f9;
-}
-
-.applicationHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 2rem;
-}
-
-.applicantInfo {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.profileAvatarRing {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  padding: 2px;
-  background: linear-gradient(135deg, #EC4899, #8B5CF6, #3B82F6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.profileAvatar {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: #25224A;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 1.25rem;
-  font-weight: 700;
-  overflow: hidden;
-}
-
-.profileAvatarImg {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.nameSection h4 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-}
-
-.usernameHandle {
-  color: #9ca3af;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.metaSection {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
-}
-
-.appliedOnCapsule {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: #fffbeb;
-  color: #92400e;
-  padding: 0.4rem 0.8rem;
-  border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  border: 1px solid #fef3c7;
-}
-
-.statusLabel {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #9ca3af;
-}
-
-.statusText {
-  color: #f97316;
-}
-
-/* Body Grid */
-.applicationBodyGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.25rem;
-  margin-bottom: 2rem;
-}
-
-.participationBox, .resumeBox {
-  background: #f8fafc;
-  border-radius: 16px;
-  padding: 1.25rem;
-  border: 1px solid #f1f5f9;
-}
-
-.participationBox h6, .resumeBox h6 {
-  font-size: 0.65rem;
-  font-weight: 800;
-  color: #9ca3af;
-  letter-spacing: 0.05em;
-  margin-bottom: 1rem;
-}
-
-.participationContent {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.miniInitial {
-  width: 40px;
-  height: 40px;
-  background: #1e293b;
-  color: white;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-}
-
-.participationContent p {
-  color: #64748b;
-  font-size: 0.85rem;
-  margin: 0;
-}
-
-.participationContent strong {
-  color: #6366f1;
-  display: block;
-}
-
-.resumeContent {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.resumeIconWrapper {
-  width: 40px;
-  height: 40px;
-  background: #eff6ff;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.resumeDetails {
-  flex-grow: 1;
-}
-
-.resumeName {
-  font-weight: 700;
-  color: #1e293b;
-  font-size: 0.85rem;
-}
-
-.downloadButton {
-  background: white;
-  border: 1px solid #e2e8f0;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  color: #475569;
-  text-decoration: none;
-}
-
-/* Expandable Text */
-.textSections {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  margin-bottom: 2.5rem;
-}
-
-.sectionHeading {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.iconCircle {
-  width: 28px;
-  height: 28px;
-  background: #f5f3ff;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sectionHeading h6 {
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: #9ca3af;
-  margin: 0;
-}
-
-.expandableTextContent {
-  color: #4b5563;
-  line-height: 1.6;
-  font-size: 0.95rem;
-  margin-bottom: 0.5rem;
-}
-
-.expandToggle {
-  background: none;
-  border: none;
-  color: #6366f1;
-  font-weight: 700;
-  font-size: 0.7rem;
-  cursor: pointer;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-/* Actions */
-.applicationActions {
-  display: flex;
-  gap: 1rem;
-}
-
-.approveButton, .declineButton {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  padding: 0.75rem 1.25rem;
-  border-radius: 10px;
-  font-weight: 700;
-  font-size: 0.85rem;
-  letter-spacing: 0.05em;
-  cursor: pointer;
-  border: none;
-  color: white;
-  transition: all 0.2s ease;
-}
-
-.approveButton { background: #10b981; }
-.declineButton { background: #ef4444; }
-
-.approveButton:hover:not(:disabled), .declineButton:hover {
-  transform: translateY(-1px);
-}
-
-.approveButton:disabled {
-  background: #cbd5e1;
-  cursor: not-allowed;
-}
-
-/* Pagination */
-.paginationContainer {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 1.5rem;
-  margin-top: 2rem;
-}
-
-.pageButton {
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  background: white;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.pageButton:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.pageInfo { font-size: 0.85rem; color: #64748b; }
-
-/* Confirmation Modal Styles */
-.confirmOverlay {
+.overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 5000;
-  backdrop-filter: blur(4px);
-}
-
-.confirmCard {
-  background: white;
-  border-radius: 16px;
-  width: 90%;
-  max-width: 400px;
-  padding: 1.5rem;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-}
-
-.confirmHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.25rem;
-}
-
-.confirmTitle {
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #111827;
-  margin: 0;
-}
-
-.confirmClose {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  color: #000;
-  cursor: pointer;
-  width: 32px;
-  height: 32px;
+  inset: 0;
+  z-index: var(--sl-z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity 0.2s;
+  padding: var(--sl-gutter);
+  background-color: rgba(10, 9, 24, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
-.confirmClose:hover {
-  opacity: 0.6;
+.dialog {
+  width: min(28rem, 100%);
+  padding: var(--sl-space-6);
+  background-color: var(--sl-surface-overlay);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-xl);
+  box-shadow: var(--sl-shadow-xl);
 }
 
-.confirmWarning {
-  background: #fff1f2;
-  border-radius: 12px;
-  padding: 1rem;
+.dialogTitle {
+  font-size: var(--sl-text-xl);
+  font-weight: var(--sl-weight-semibold);
+  letter-spacing: var(--sl-tracking-tight);
+  color: var(--sl-text);
+}
+
+.dialogBody {
+  margin-top: var(--sl-space-3);
+  font-size: var(--sl-text-base);
+  line-height: var(--sl-leading-normal);
+  color: var(--sl-text-secondary);
+}
+
+.dialogActions {
   display: flex;
-  align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  border: 1px solid #fee2e2;
+  justify-content: flex-end;
+  gap: var(--sl-space-3);
+  margin-top: var(--sl-space-6);
 }
 
-.confirmWarningApprove {
-  background: #f0fdf4;
-  border-color: #dcfce7;
-}
-
-.confirmWarningIcon {
-  width: 24px;
-  height: 24px;
-  background: #ef4444;
-  color: white;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 0.9rem;
-  flex-shrink: 0;
-}
-
-.confirmWarningApprove .confirmWarningIcon {
-  background: #10b981;
-}
-
-.confirmWarning p {
-  font-size: 0.9rem;
-  color: #4b5563;
-  margin: 0;
-  line-height: 1.5;
-}
-
-.confirmActions {
-  display: flex;
-  gap: 0.75rem;
-}
-
-.confirmCancel, .confirmDelete {
-  flex: 1;
-  padding: 0.7rem;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.85rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  border: none;
-}
-
-.confirmCancel {
-  background: #f3f4f6;
-  color: #4b5563;
-}
-
-.confirmCancel:hover {
-  background: #e5e7eb;
-}
-
-.confirmDelete {
-  background: #ef4444;
-  color: white;
-}
-
-.confirmDelete:hover {
-  background: #dc2626;
-}
-
-.confirmApprove {
-  background: #10b981;
-}
-
-.confirmApprove:hover {
-  background: #059669;
-}
-
-@media (max-width: 768px) {
-  .container {
-    padding: 80px 12px 40px;
+@media (max-width: 720px) {
+  .body {
+    padding-top: calc(var(--sl-navbar-height) + var(--sl-space-6));
+    padding-bottom: var(--sl-space-12);
   }
 
-  .positionGroup {
-    padding: 1.5rem 1rem;
-    border-radius: 20px;
+  .dialogActions {
+    flex-direction: column-reverse;
   }
 
-  .positionHeader {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding-bottom: 1rem;
-  }
-
-  .positionTitleRow {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .positionTitle {
-    font-size: 1.25rem;
-  }
-
-  .viewPositionLink {
-    margin-top: 0;
-  }
-
-  .applicationBodyGrid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  
-  .applicationHeader {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.25rem;
-  }
-  
-  .metaSection {
-    align-items: flex-start;
+  .dialogActions > * {
     width: 100%;
-    gap: 0.5rem;
-  }
-
-  .appliedOnCapsule {
-    padding: 0.4rem 0.75rem;
-    width: fit-content;
-  }
-
-  .statusLabel {
-    padding-left: 0;
-    margin-left: 0;
-  }
-  
-  .applicationActions {
-    flex-direction: column;
-  }
-
-  .applicationCard {
-    padding: 1.25rem 1rem;
-    margin: 0;
-  }
-
-  .resumeContent {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-  }
-
-  .downloadButton {
-    width: 100%;
-    justify-content: center;
-    text-align: center;
-  }
-
-  .expandableSection {
-    padding-right: 0.5rem;
   }
 }

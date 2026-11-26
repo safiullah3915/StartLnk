@@ -1,162 +1,157 @@
-import React, { useState, useEffect, useRef } from "react";
-import styles from "./ApplyJob.module.css";
+import React, { useState, useEffect, useCallback } from "react";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "react-toastify";
 import { Navbar } from "../../components/Navbar/Navbar";
 import { Footer } from "../../components/Footer/Footer";
-import { useParams, useNavigate } from "react-router-dom";
-import { toast } from 'react-toastify';
-import { useAuth } from '../../contexts/AuthContext';
-import apiClient from '../../utils/axiosConfig';
-import { userAPI } from '../../utils/apiServices';
-import { getStartupDetailPath, normalizeId } from '../../utils/idUtils';
+import { Badge, Button, Container, Input } from "../../components/ui";
+import useDarkSurface from "../../hooks/useDarkSurface";
+import cn from "../../utils/cn";
+import formatLabel from "../../utils/formatLabel";
+import { useAuth } from "../../contexts/AuthContext";
+import apiClient from "../../utils/axiosConfig";
+import { userAPI } from "../../utils/apiServices";
+import { getStartupDetailPath, normalizeId } from "../../utils/idUtils";
+import styles from "./ApplyJob.module.css";
+
+const MAX_COVER_WORDS = 300;
+const MAX_EXPERIENCE_WORDS = 200;
+
+const countWords = (text) =>
+  text.trim().split(/\s+/).filter((w) => w.length > 0).length;
+
+function WordCount({ text, max }) {
+  const n = countWords(text);
+  return (
+    <span className={cn(styles.count, n > max && styles.countOver)}>
+      {n} of {max} words
+    </span>
+  );
+}
 
 const ApplyJob = () => {
+  useDarkSurface();
+
   const { startupId } = useParams();
   const navigate = useNavigate();
-  const { user, isStudent, isEntrepreneur } = useAuth();
+  const [searchParams] = useSearchParams();
+  const { user } = useAuth();
+
   const normalizedStartupId = normalizeId(startupId);
+  const role = user?.role;
+  const userId = user?.id;
+
   const [startup, setStartup] = useState(null);
   const [positions, setPositions] = useState([]);
-  const [selectedPosition, setSelectedPosition] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingResume, setUploadingResume] = useState(false);
-  const [isPositionMenuOpen, setIsPositionMenuOpen] = useState(false);
-  const positionDropdownRef = useRef(null);
   const [formData, setFormData] = useState({
-    position_id: '',
-    cover_letter: '',
-    experience: '',
-    portfolio_url: '',
-    resume: null
+    position_id: searchParams.get("position") || "",
+    cover_letter: "",
+    experience: "",
+    portfolio_url: "",
+    resume: null,
   });
 
-  const selectedPositionTitle =
-    positions.find(position => String(position.id) === String(formData.position_id))?.title ||
-    'Select Position';
-
-  useEffect(() => {
-    if (!isStudent() && !isEntrepreneur()) {
-      toast.error('Only students and entrepreneurs can apply for positions', { toastId: 'role-error' });
-      navigate('/dashboard');
-      return;
-    }
-    loadStartupDetails();
-    loadPositions();
-    
-    const urlParams = new URLSearchParams(window.location.search);
-    const positionId = urlParams.get('position');
-    if (positionId) {
-      setFormData(prev => ({ ...prev, position_id: positionId }));
-    }
-  }, [startupId, isStudent, isEntrepreneur, user, navigate]);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (positionDropdownRef.current && !positionDropdownRef.current.contains(event.target)) {
-        setIsPositionMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-    };
-  }, []);
-
-  const loadStartupDetails = async () => {
+  const loadStartupDetails = useCallback(async () => {
     try {
       const response = await apiClient.get(`/api/startups/${normalizedStartupId}`);
       const startupData = response.data;
       setStartup(startupData);
-      
-      if (isEntrepreneur() && user?.id === startupData?.owner?.id) {
-        toast.error('You cannot apply to positions in your own startup', { toastId: 'own-startup-error' });
+
+      if (role === "entrepreneur" && userId === startupData?.owner?.id) {
+        toast.error("You can't apply to your own startup.", {
+          toastId: "own-startup-error",
+        });
         navigate(getStartupDetailPath(normalizedStartupId));
         return;
       }
-      
-      if (user && (isStudent() || isEntrepreneur())) {
-        try {
-          const appsResponse = await userAPI.getUserApplications();
-          const applications = appsResponse.data.results || appsResponse.data;
-          if (Array.isArray(applications)) {
-            const hasAppliedToStartup = applications.some(app => app.startup?.id === startupData.id);
-            if (hasAppliedToStartup) {
-              toast.error(`You have already applied to a position at ${startupData.title}.`, { toastId: 'already-applied-error' });
-              navigate(getStartupDetailPath(normalizedStartupId));
-              return;
-            }
-          }
-        } catch (error) {
-          console.error('Failed to check existing applications:', error);
+
+      try {
+        const appsResponse = await userAPI.getUserApplications();
+        const applications = appsResponse.data.results || appsResponse.data;
+        if (
+          Array.isArray(applications) &&
+          applications.some((app) => app.startup?.id === startupData.id)
+        ) {
+          toast.error(`You've already applied to ${startupData.title}.`, {
+            toastId: "already-applied-error",
+          });
+          navigate(getStartupDetailPath(normalizedStartupId));
         }
+      } catch (error) {
+        console.error("Failed to check existing applications:", error);
       }
     } catch (error) {
-      console.error('Failed to load startup details:', error);
-      toast.error('Failed to load startup details');
-      navigate('/collaboration');
+      console.error("Failed to load startup details:", error);
+      toast.error("Couldn't load that startup.");
+      navigate("/collaboration");
     } finally {
       setLoading(false);
     }
-  };
+  }, [normalizedStartupId, role, userId, navigate]);
 
-  const loadPositions = async () => {
+  const loadPositions = useCallback(async () => {
     try {
-      const response = await apiClient.get(`/api/startups/${normalizedStartupId}/positions`);
-      const positionData = response.data.positions || response.data;
-      setPositions(positionData);
-      const positionId = formData.position_id || new URLSearchParams(window.location.search).get('position');
-      if (positionId && positionData.length > 0) {
-        const position = positionData.find(p => p.id === positionId);
-        setSelectedPosition(position);
-        if (!formData.position_id) setFormData(prev => ({ ...prev, position_id: positionId }));
-      }
+      const response = await apiClient.get(
+        `/api/startups/${normalizedStartupId}/positions`
+      );
+      setPositions(response.data.positions || response.data || []);
     } catch (error) {
-      console.error('Failed to load positions:', error);
+      console.error("Failed to load positions:", error);
       setPositions([]);
     }
-  };
+  }, [normalizedStartupId]);
+
+  /* Keyed on the role string rather than on isStudent/isEntrepreneur.
+     AuthContext rebuilds those functions every render, so listing them as
+     dependencies re-ran this effect — and refetched the startup, its
+     positions and the user's applications — on every single render. */
+  useEffect(() => {
+    if (!role) return;
+    if (role !== "student" && role !== "entrepreneur") {
+      toast.error("Only students and entrepreneurs can apply.", {
+        toastId: "role-error",
+      });
+      navigate("/dashboard");
+      return;
+    }
+    loadStartupDetails();
+    loadPositions();
+  }, [role, navigate, loadStartupDetails, loadPositions]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = (e) => {
-    setFormData(prev => ({ ...prev, resume: e.target.files[0] }));
-  };
+  const handleFileChange = (e) =>
+    setFormData((prev) => ({ ...prev, resume: e.target.files[0] || null }));
 
-  const handlePositionSelect = (positionId) => {
-    setFormData(prev => ({ ...prev, position_id: positionId }));
-    setSelectedPosition(positions.find(p => p.id === positionId) || null);
-    setIsPositionMenuOpen(false);
-  };
+  const selectedPosition =
+    positions.find((p) => String(p.id) === String(formData.position_id)) || null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    const coverLetterWords = formData.cover_letter.trim().split(/\s+/).filter(w => w.length > 0).length;
-    const experienceWords = formData.experience.trim().split(/\s+/).filter(w => w.length > 0).length;
 
-    if (coverLetterWords > 300) {
-      toast.error('Cover letter exceed the word count of 300');
+    if (countWords(formData.cover_letter) > MAX_COVER_WORDS) {
+      toast.error(`Keep the cover letter under ${MAX_COVER_WORDS} words.`);
       return;
     }
-    if (experienceWords > 200) {
-      toast.error('Experience exceed the word count of 200');
+    if (countWords(formData.experience) > MAX_EXPERIENCE_WORDS) {
+      toast.error(`Keep your experience under ${MAX_EXPERIENCE_WORDS} words.`);
       return;
     }
     if (!formData.cover_letter.trim() || !formData.experience.trim()) {
-      toast.error('Please fill in all required fields');
+      toast.error("Fill in the cover letter and your experience.");
       return;
     }
     if (!formData.position_id && positions.length > 0) {
-      toast.error('Please select a position to apply for');
+      toast.error("Pick the position you're applying for.");
       return;
     }
     if (!formData.resume) {
-      toast.error('Please attach your resume (PDF, DOC, or DOCX)');
+      toast.error("Attach your resume as a PDF, DOC or DOCX.");
       return;
     }
 
@@ -164,28 +159,30 @@ const ApplyJob = () => {
     try {
       setUploadingResume(true);
       const resumeData = new FormData();
-      resumeData.append('file', formData.resume);
-      const resumeResponse = await apiClient.post('/api/upload/resume', resumeData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      resumeData.append("file", formData.resume);
+      const resumeResponse = await apiClient.post("/api/upload/resume", resumeData, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
-      const resumeUrl = resumeResponse.data?.file_url || resumeResponse.data?.file || '';
-      if (!resumeUrl) throw new Error('Resume URL failed');
+      const resumeUrl =
+        resumeResponse.data?.file_url || resumeResponse.data?.file || "";
+      if (!resumeUrl) throw new Error("Resume URL failed");
       setUploadingResume(false);
 
-      const payload = {
+      await apiClient.post(`/api/collaborations/${normalizedStartupId}/apply`, {
         cover_letter: formData.cover_letter.trim(),
         experience: formData.experience.trim(),
         resume_url: resumeUrl,
         position_id: formData.position_id,
-        portfolio_url: formData.portfolio_url.trim()
-      };
+        portfolio_url: formData.portfolio_url.trim(),
+      });
 
-      await apiClient.post(`/api/collaborations/${normalizedStartupId}/apply`, payload);
-      toast.success('Application submitted successfully! You can track the status from your dashboard.');
-      navigate('/dashboard?tab=applications');
+      toast.success("Application sent. You can track it from your dashboard.");
+      navigate("/dashboard?tab=applications");
     } catch (error) {
-      console.error('Submission failed:', error);
-      toast.error(error.response?.data?.error || 'Failed to submit application');
+      console.error("Submission failed:", error);
+      toast.error(
+        error.response?.data?.error || "Couldn't send the application. Please try again."
+      );
     } finally {
       setSubmitting(false);
       setUploadingResume(false);
@@ -194,118 +191,180 @@ const ApplyJob = () => {
 
   if (loading) {
     return (
-      <>
+      <div className={styles.page}>
         <Navbar />
-        <div className={styles.loadingContainer}>
-          <div className={styles.premiumSpinner} />
-          <p className={styles.loadingText}>Initializing application process...</p>
-        </div>
-      </>
+        <main className={styles.body}>
+          <Container>
+            <div className={styles.center} role="status" aria-live="polite">
+              <div className={styles.spinner} aria-hidden="true" />
+              <p className={styles.centerText}>Loading</p>
+            </div>
+          </Container>
+        </main>
+        <Footer />
+      </div>
     );
   }
+
   if (!startup) {
     return (
-      <>
+      <div className={styles.page}>
         <Navbar />
-        <div className={styles.loadingContainer}>
-          <p className={styles.loadingText}>Startup information could not be retrieved.</p>
-          <button onClick={() => navigate('/collaboration')} className={styles.submitButton} style={{ marginTop: '1rem' }}>
-            Return to Collaboration
-          </button>
-        </div>
-      </>
+        <main className={styles.body}>
+          <Container>
+            <div className={styles.center}>
+              <p className={styles.centerText}>
+                We couldn&apos;t load that startup.
+              </p>
+              <Button to="/collaboration">Back to open roles</Button>
+            </div>
+          </Container>
+        </main>
+        <Footer />
+      </div>
     );
   }
 
   return (
-    <>
-      <Navbar/>
-      <div className={styles.container}>
-        <h1 className={styles.title}>Apply for Collaboration</h1>
-        <h2 className={styles.startupName}>{startup.title}</h2>
-        <div className={styles.tags}>
-          <span className={`${styles.tag} ${styles.fund}`}>{startup.category}</span>
-          <span className={`${styles.tag} ${styles.equity}`}>{startup.type}</span>
-          <span className={`${styles.tag} ${styles.collab}`}>{startup.field}</span>
-        </div>
+    <div className={styles.page}>
+      <Navbar />
 
-        <h3 className={styles.sectionTitle}>{selectedPosition ? 'Position' : 'Company'} Description</h3>
-        <p className={styles.description}>
-          {selectedPosition ? selectedPosition.description || startup.description : startup.description}
-        </p>
+      <main className={styles.body}>
+        <Container>
+          <div className={styles.shell}>
+            <p className={styles.eyebrow}>Applying to</p>
+            <h1 className={styles.title}>{startup.title}</h1>
 
-        {selectedPosition && selectedPosition.requirements && (
-          <>
-            <h4 className={styles.requirementsTitle}>Requirements</h4>
-            <p className={styles.requirements}>{selectedPosition.requirements}</p>
-          </>
-        )}
+            <div className={styles.tags}>
+              {startup.category && (
+                <Badge tone="neutral">{formatLabel(startup.category)}</Badge>
+              )}
+              {startup.field && <Badge tone="neutral">{startup.field}</Badge>}
+              {startup.phase && <Badge tone="neutral">{startup.phase}</Badge>}
+            </div>
 
-        <form onSubmit={handleSubmit}>
-          {positions.length > 0 && (
-            <div className={`${styles.formGroup} ${styles.positionFormGroup}`}>
-              <label>Select Position *</label>
-              <div className={styles.positionDropdown} ref={positionDropdownRef}>
-                <button
-                  type="button"
-                  className={styles.positionSelect}
-                  onClick={() => setIsPositionMenuOpen(prev => !prev)}
-                >
-                  <span className={styles.positionSelectText}>{selectedPositionTitle}</span>
-                  <span className={`${styles.positionChevron} ${isPositionMenuOpen ? styles.positionChevronOpen : ''}`} />
-                </button>
-                {isPositionMenuOpen && (
-                  <div className={styles.positionMenu}>
-                    <button type="button" className={`${styles.positionOption} ${!formData.position_id ? styles.positionOptionActive : ''}`} onClick={() => handlePositionSelect('')}>Select Position</button>
-                    {positions.map(p => (
-                      <button key={p.id} type="button" className={`${styles.positionOption} ${formData.position_id === p.id ? styles.positionOptionActive : ''}`} onClick={() => handlePositionSelect(p.id)}>{p.title}</button>
+            <div className={styles.brief}>
+              <span className={styles.briefLabel}>
+                {selectedPosition ? "About this role" : "About the startup"}
+              </span>
+              <p className={styles.briefText}>
+                {(selectedPosition
+                  ? selectedPosition.description
+                  : startup.description) || startup.description}
+              </p>
+
+              {selectedPosition?.requirements && (
+                <div className={styles.briefReq}>
+                  <span className={styles.briefLabel}>Requirements</span>
+                  <p className={styles.briefText}>{selectedPosition.requirements}</p>
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleSubmit} className={styles.form}>
+              {positions.length > 0 && (
+                <div>
+                  <label className={styles.label} htmlFor="sl-position">
+                    Position<span className={styles.req}>*</span>
+                  </label>
+                  <select
+                    id="sl-position"
+                    name="position_id"
+                    className={styles.select}
+                    value={formData.position_id}
+                    onChange={handleInputChange}
+                  >
+                    <option value="">Choose a position</option>
+                    {positions.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
                     ))}
-                  </div>
-                )}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <span className={styles.label}>
+                  Resume<span className={styles.req}>*</span>
+                </span>
+                <div className={styles.file}>
+                  <input
+                    type="file"
+                    id="sl-resume"
+                    accept=".pdf,.doc,.docx"
+                    onChange={handleFileChange}
+                    className={styles.fileInput}
+                  />
+                  <label htmlFor="sl-resume" className={styles.fileButton}>
+                    Choose a file
+                  </label>
+                  {formData.resume ? (
+                    <span className={styles.fileName}>{formData.resume.name}</span>
+                  ) : (
+                    <span className={styles.fileHint}>PDF, DOC or DOCX</span>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
 
-          <div className={styles.formGroup}>
-            <label>Attach Resume *</label>
-            <div className={styles.fileInputWrapper}>
-              <input type="file" accept=".pdf,.doc,.docx" onChange={handleFileChange} className={styles.fileInput} id="resume-input" required />
-              <label htmlFor="resume-input" className={styles.fileInputLabel}>Choose File</label>
-            </div>
-            {formData.resume && <p className={styles.fileName}>Selected: {formData.resume.name}</p>}
-          </div>
+              <div>
+                <Input
+                  label="Why you"
+                  multiline
+                  rows={6}
+                  name="cover_letter"
+                  value={formData.cover_letter}
+                  onChange={handleInputChange}
+                  placeholder="What you'd bring to this, and why this startup in particular."
+                  required
+                />
+                <WordCount text={formData.cover_letter} max={MAX_COVER_WORDS} />
+              </div>
 
-          <div className={styles.formGroup}>
-            <label>Cover Letter *</label>
-            <textarea name="cover_letter" value={formData.cover_letter} onChange={handleInputChange} rows="4" required />
-            <div className={`${styles.wordCount} ${formData.cover_letter.trim().split(/\s+/).filter(w => w.length > 0).length > 300 ? styles.wordCountError : ''}`}>
-              {formData.cover_letter.trim().split(/\s+/).filter(w => w.length > 0).length} / 300 words
-            </div>
-          </div>
+              <div>
+                <Input
+                  label="Experience and skills"
+                  multiline
+                  rows={5}
+                  name="experience"
+                  value={formData.experience}
+                  onChange={handleInputChange}
+                  placeholder="What you've built or worked on that's relevant here."
+                  required
+                />
+                <WordCount text={formData.experience} max={MAX_EXPERIENCE_WORDS} />
+              </div>
 
-          <div className={styles.formGroup}>
-            <label>Experience & Skills *</label>
-            <textarea name="experience" value={formData.experience} onChange={handleInputChange} rows="4" required />
-            <div className={`${styles.wordCount} ${formData.experience.trim().split(/\s+/).filter(w => w.length > 0).length > 200 ? styles.wordCountError : ''}`}>
-              {formData.experience.trim().split(/\s+/).filter(w => w.length > 0).length} / 200 words
-            </div>
-          </div>
+              <Input
+                label="Portfolio"
+                optional
+                type="url"
+                name="portfolio_url"
+                value={formData.portfolio_url}
+                onChange={handleInputChange}
+                placeholder="https://yourportfolio.com"
+              />
 
-          <div className={styles.formGroup}>
-            <label>Portfolio URL (Optional)</label>
-            <input type="url" name="portfolio_url" value={formData.portfolio_url} onChange={handleInputChange} placeholder="https://yourportfolio.com" />
+              <div className={styles.actions}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => navigate("/collaboration")}
+                  disabled={submitting}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" size="lg" loading={submitting}>
+                  {uploadingResume ? "Uploading resume" : "Send application"}
+                </Button>
+              </div>
+            </form>
           </div>
-          
-          <div className={styles.actionButtons}>
-            <button type="button" onClick={() => navigate('/collaboration')} className={styles.cancelBtn}>Cancel</button>
-            <button type="submit" className={styles.submitBtn} disabled={submitting || uploadingResume}>
-              {uploadingResume ? 'Uploading resume...' : (submitting ? 'Submitting...' : 'Submit Application')}
-            </button>
-          </div>
-        </form>
-      </div>
-      <Footer/>
-    </>
+        </Container>
+      </main>
+
+      <Footer />
+    </div>
   );
 };
 

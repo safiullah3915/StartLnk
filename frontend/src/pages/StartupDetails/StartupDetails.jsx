@@ -1,16 +1,254 @@
-import React, { useState, useEffect } from "react";
-import SEOHead from '../../components/SEOHead/SEOHead';
-import styles from "./StartupDetails.module.css";
+import React, { useState, useEffect, useCallback } from "react";
+import { Link, useParams, useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import SEOHead from "../../components/SEOHead/SEOHead";
 import { Navbar } from "../../components/Navbar/Navbar";
 import { Footer } from "../../components/Footer/Footer";
-import { Link, useParams, useNavigate } from "react-router-dom";
-import { toast } from 'react-toastify';
-import { useAuth } from '../../contexts/AuthContext';
-import { startupAPI, userAPI, recommendationAPI } from '../../utils/apiServices';
-import apiClient from '../../utils/axiosConfig';
-import { BarChart, LineChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine, ResponsiveContainer, LabelList, Label } from 'recharts';
+import { Avatar, Badge, Button, Container, Input } from "../../components/ui";
+import useDarkSurface from "../../hooks/useDarkSurface";
+import cn from "../../utils/cn";
+import formatLabel from "../../utils/formatLabel";
+import { displayName } from "../../utils/displayName";
+import { useAuth } from "../../contexts/AuthContext";
+import { startupAPI, userAPI, recommendationAPI } from "../../utils/apiServices";
+import apiClient from "../../utils/axiosConfig";
+import styles from "./StartupDetails.module.css";
+
+const TEAM_PER_PAGE = 4;
+const SITE_URL = "https://startlnk.xyz";
+
+/* Recharts needs real colour values, so these mirror the design tokens:
+   electric-500, signal-400, text-muted, border and surface-overlay. */
+const CHART = {
+  revenue: "#5e61ff",
+  profit: "#22d3ee",
+  asking: "#f87171",
+  axis: "#9aa0b4",
+  grid: "rgba(255, 255, 255, 0.08)",
+  tooltipBg: "#1b1836",
+  tooltipBorder: "rgba(255, 255, 255, 0.14)",
+  tooltipText: "#e7e9f3",
+};
+
+const BackIcon = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M19 12H5m7 7-7-7 7-7"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const HeartIcon = (filled) => (
+  <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} aria-hidden="true">
+    <path
+      d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1L12 21l7.7-7.6 1.1-1a5.5 5.5 0 0 0 0-7.8z"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const ThumbUp = (filled) => (
+  <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} aria-hidden="true">
+    <path
+      d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const ThumbDown = (filled) => (
+  <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} aria-hidden="true">
+    <path
+      d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const TickIcon = (
+  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" width="16" height="16">
+    <path
+      d="M20 6 9 17l-5-5"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const parseCurrency = (value) => {
+  if (!value) return 0;
+  const parsed = parseFloat(String(value).replace(/[$,\s]/g, "").trim());
+  return Number.isNaN(parsed) ? 0 : parsed;
+};
+
+const money = (n) => `$${Number(n).toLocaleString()}`;
+
+/* ─── Charts ───────────────────────────────────────────────────────────── */
+
+function FinancialCharts({ startup }) {
+  const [isMobile, setIsMobile] = useState(
+    typeof window !== "undefined" ? window.innerWidth <= 768 : false
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 768);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const perf = startup.performance || {};
+  const revenueData = [
+    { label: "TTM", revenue: parseCurrency(perf.ttmRevenue || startup.ttm_revenue) },
+    {
+      label: "Last month",
+      revenue: parseCurrency(perf.lastMonthRevenue || startup.last_month_revenue),
+    },
+    { label: "Current", revenue: parseCurrency(startup.revenue) },
+  ];
+  const profitData = [
+    { label: "TTM", profit: parseCurrency(perf.ttmProfit || startup.ttm_profit) },
+    {
+      label: "Last month",
+      profit: parseCurrency(perf.lastMonthProfit || startup.last_month_profit),
+    },
+    { label: "Current", profit: parseCurrency(startup.profit) },
+  ];
+
+  const askingPrice = parseCurrency(startup.asking_price);
+  const maxRevenue = Math.max(...revenueData.map((d) => d.revenue));
+  const maxProfit = Math.max(...profitData.map((d) => d.profit));
+
+  // Nothing to draw if every figure is zero.
+  if (maxRevenue === 0 && maxProfit === 0 && askingPrice === 0) return null;
+
+  const height = isMobile ? 280 : 360;
+  const axisTick = { fontSize: isMobile ? 11 : 12, fill: CHART.axis };
+  const tooltipStyle = {
+    backgroundColor: CHART.tooltipBg,
+    border: `1px solid ${CHART.tooltipBorder}`,
+    borderRadius: 12,
+    color: CHART.tooltipText,
+    fontSize: 13,
+  };
+
+  return (
+    <div className={styles.charts}>
+      <div className={styles.chart}>
+        <h3 className={styles.chartTitle}>Revenue</h3>
+        <ResponsiveContainer width="100%" height={height}>
+          <BarChart
+            data={revenueData}
+            margin={{ top: 8, right: 8, left: isMobile ? -16 : 0, bottom: 0 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
+            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} />
+            <YAxis
+              tick={axisTick}
+              tickLine={false}
+              axisLine={false}
+              width={isMobile ? 48 : 72}
+              tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : v)}
+              domain={[0, maxRevenue > 0 ? Math.ceil(maxRevenue * 1.2) : 10000]}
+            />
+            <Tooltip
+              cursor={{ fill: "rgba(255,255,255,0.04)" }}
+              contentStyle={tooltipStyle}
+              formatter={(v) => [money(v), "Revenue"]}
+            />
+            <Bar dataKey="revenue" fill={CHART.revenue} radius={[6, 6, 0, 0]} maxBarSize={64} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div className={styles.chart}>
+        <h3 className={styles.chartTitle}>
+          Profit{askingPrice > 0 ? " against asking price" : ""}
+        </h3>
+        <ResponsiveContainer width="100%" height={height}>
+          <LineChart
+            data={profitData}
+            margin={{ top: 8, right: 8, left: isMobile ? -16 : 0, bottom: 0 }}
+          >
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART.grid} vertical={false} />
+            <XAxis dataKey="label" tick={axisTick} tickLine={false} axisLine={false} />
+            <YAxis
+              tick={axisTick}
+              tickLine={false}
+              axisLine={false}
+              width={isMobile ? 48 : 72}
+              tickFormatter={(v) => (v >= 1000 ? `${v / 1000}k` : v)}
+              domain={[
+                0,
+                Math.max(maxProfit, askingPrice) > 0
+                  ? Math.ceil(Math.max(maxProfit, askingPrice) * 1.2)
+                  : 10000,
+              ]}
+            />
+            <Tooltip
+              contentStyle={tooltipStyle}
+              formatter={(v) => [money(v), "Profit"]}
+            />
+            {askingPrice > 0 && (
+              <ReferenceLine
+                y={askingPrice}
+                stroke={CHART.asking}
+                strokeDasharray="5 5"
+                label={{
+                  value: `Asking ${money(askingPrice)}`,
+                  position: "insideTopRight",
+                  fill: CHART.asking,
+                  fontSize: 12,
+                }}
+              />
+            )}
+            <Legend wrapperStyle={{ fontSize: 12, color: CHART.axis }} />
+            <Line
+              type="monotone"
+              dataKey="profit"
+              stroke={CHART.profit}
+              strokeWidth={2}
+              dot={{ r: 4, fill: CHART.profit }}
+              activeDot={{ r: 6 }}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Page ─────────────────────────────────────────────────────────────── */
 
 const StartupDetails = () => {
+  useDarkSurface();
+
   const { id } = useParams();
   const navigate = useNavigate();
   const { user, isStudent, isInvestor, isEntrepreneur } = useAuth();
@@ -20,1110 +258,678 @@ const StartupDetails = () => {
   const [loading, setLoading] = useState(true);
   const [isFavorited, setIsFavorited] = useState(false);
   const [hasInterest, setHasInterest] = useState(false);
-  const [interestMessage, setInterestMessage] = useState('');
+  const [interestMessage, setInterestMessage] = useState("");
+  const [sendingInterest, setSendingInterest] = useState(false);
   const [hasLike, setHasLike] = useState(false);
   const [hasDislike, setHasDislike] = useState(false);
   const [appliedPositionIds, setAppliedPositionIds] = useState(new Set());
   const [appliedStartupIds, setAppliedStartupIds] = useState(new Set());
-  const [showConvertModal, setShowConvertModal] = useState(false);
-  const [converting, setConverting] = useState(false);
-  const [convertFormData, setConvertFormData] = useState({
-    revenue: '',
-    profit: '',
-    asking_price: '',
-    ttm_revenue: '',
-    ttm_profit: '',
-    last_month_revenue: '',
-    last_month_profit: ''
-  });
-  const [imgError, setImgError] = useState(false);
-  const [teamCurrentPage, setTeamCurrentPage] = useState(1);
+  const [teamPage, setTeamPage] = useState(1);
 
-  useEffect(() => {
-    loadStartupDetails();
-    loadPositions();
-    checkFavoriteStatus();
-    checkInterestStatus();
-    checkAppliedPositions();
-    checkInteractionStatus();
-    setImgError(false);
-  }, [id]);
-
-  const loadStartupDetails = async () => {
+  const loadStartupDetails = useCallback(async () => {
     try {
-      console.log('[StartupDetails] Loading startup with ID:', id);
-
       const response = await apiClient.get(`/api/startups/${id}`);
-      console.log('[StartupDetails] Startup loaded successfully:', response.data?.title);
       setStartup(response.data);
     } catch (error) {
-      console.error('[StartupDetails] Failed to load startup details:', error);
       const status = error.response?.status;
-      const errorData = error.response?.data;
+      console.error("Failed to load startup details:", error);
 
-      console.error('[StartupDetails] Error details:', {
-        status,
-        id,
-        message: errorData?.message || errorData?.error || error.message,
-        detail: errorData?.detail,
-        fullError: errorData
-      });
-
-      // Only redirect on 404 (not found) - startup doesn't exist
       if (status === 404) {
-        toast.error('Startup not found');
-        // Navigate back to previous page
-        if (window.history.length > 2) {
-          navigate(-1);
-        } else {
-          // Fallback to marketplace if no history
-          navigate('/marketplace');
-        }
+        toast.error("That startup doesn't exist.");
+        if (window.history.length > 2) navigate(-1);
+        else navigate("/marketplace");
       } else if (status === 500) {
-        // Server error
-        toast.error('Error loading startup details. The startup may have incomplete data.');
+        toast.error("Couldn't load this startup — its data may be incomplete.");
       } else {
-        toast.error('Failed to load startup details. Please try again.');
+        toast.error("Couldn't load this startup. Please try again.");
       }
     } finally {
       setLoading(false);
     }
-  };
+  }, [id, navigate]);
 
-  const loadPositions = async () => {
+  const loadPositions = useCallback(async () => {
     try {
       const response = await startupAPI.getStartupPositions(id);
-      // Handle both response formats
-      if (response.data.positions) {
-        setPositions(response.data.positions.filter(pos => pos.is_active));
-      } else if (Array.isArray(response.data)) {
-        setPositions(response.data.filter(pos => pos.is_active));
-      }
+      const list = response.data?.positions || (Array.isArray(response.data) ? response.data : []);
+      setPositions(list.filter((p) => p.is_active));
     } catch (error) {
-      console.error('Failed to load positions:', error);
-      // Don't show error for this, positions might not exist
+      console.error("Failed to load positions:", error);
       setPositions([]);
     }
-  };
+  }, [id]);
 
-  const checkFavoriteStatus = async () => {
-    if (!user) return;
+  /* Keyed on the user's id and role rather than on the isInvestor/isStudent
+     helpers, which AuthContext rebuilds on every render. */
+  const userId = user?.id;
+  const role = user?.role;
 
-    try {
-      const response = await userAPI.getUserFavorites();
-      console.log('[StartupDetails] Checking favorite status for startup:', id);
-      console.log('[StartupDetails] Favorites response:', response.data);
+  useEffect(() => {
+    loadStartupDetails();
+    loadPositions();
+  }, [loadStartupDetails, loadPositions]);
 
-      // Handle both paginated and non-paginated responses
-      const favorites = response.data.results || response.data;
-      const isFav = Array.isArray(favorites) && favorites.some(fav => fav.startup.id === id);
+  useEffect(() => {
+    if (!userId) return;
 
-      console.log('[StartupDetails] Is favorited:', isFav);
-      setIsFavorited(isFav);
-    } catch (error) {
-      console.error('Failed to check favorite status:', error);
-      // Don't show error to user for this non-critical operation
-    }
-  };
+    let cancelled = false;
 
-  const checkInterestStatus = async () => {
-    if (!user || !isInvestor()) return;
+    (async () => {
+      try {
+        const response = await userAPI.getUserFavorites();
+        const favorites = response.data.results || response.data;
+        if (!cancelled && Array.isArray(favorites)) {
+          setIsFavorited(favorites.some((f) => f.startup?.id === id));
+        }
+      } catch (error) {
+        console.error("Failed to check favorite status:", error);
+      }
 
-    try {
-      const response = await userAPI.getUserInterests();
-      console.log('[StartupDetails] Checking interest status for startup:', id);
-      console.log('[StartupDetails] Interests response:', response.data);
+      try {
+        const response = await recommendationAPI.getStartupInteractionStatus(id);
+        if (!cancelled) {
+          setHasLike(response.data.has_like || false);
+          setHasDislike(response.data.has_dislike || false);
+        }
+      } catch (error) {
+        console.error("Failed to check interaction status:", error);
+      }
 
-      // Handle both paginated and non-paginated responses
-      const interests = response.data.results || response.data;
-      const hasInt = Array.isArray(interests) && interests.some(interest => interest.startup.id === id);
+      if (role === "investor") {
+        try {
+          const response = await userAPI.getUserInterests();
+          const interests = response.data.results || response.data;
+          if (!cancelled && Array.isArray(interests)) {
+            setHasInterest(interests.some((i) => i.startup?.id === id));
+          }
+        } catch (error) {
+          console.error("Failed to check interest status:", error);
+        }
+      } else {
+        try {
+          const response = await userAPI.getUserApplications();
+          const applications = response.data.results || response.data;
+          if (!cancelled && Array.isArray(applications)) {
+            setAppliedPositionIds(
+              new Set(applications.filter((a) => a.position?.id).map((a) => a.position.id))
+            );
+            setAppliedStartupIds(
+              new Set(applications.filter((a) => a.startup?.id).map((a) => a.startup.id))
+            );
+          }
+        } catch (error) {
+          console.error("Failed to check applied positions:", error);
+        }
+      }
+    })();
 
-      console.log('[StartupDetails] Has interest:', hasInt);
-      setHasInterest(hasInt);
-    } catch (error) {
-      console.error('Failed to check interest status:', error);
-      // Don't show error to user for this non-critical operation
-    }
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [id, userId, role]);
 
-  const checkInteractionStatus = async () => {
-    if (!user) return;
-
-    try {
-      const response = await recommendationAPI.getStartupInteractionStatus(id);
-      setHasLike(response.data.has_like || false);
-      setHasDislike(response.data.has_dislike || false);
-    } catch (error) {
-      console.error('Failed to check interaction status:', error);
-    }
+  const requireLogin = (what) => {
+    toast.error(`Please log in to ${what}.`);
+    navigate("/login");
   };
 
   const handleLike = async () => {
-    if (!user) {
-      toast.error('Please log in to like startups');
-      navigate('/login');
-      return;
-    }
-
+    if (!user) return requireLogin("like startups");
     try {
       if (hasLike) {
         await recommendationAPI.unlikeStartup(id);
         setHasLike(false);
-        toast.success('Like removed');
       } else {
         await recommendationAPI.likeStartup(id);
         setHasLike(true);
         setHasDislike(false);
-        toast.success('Startup liked!');
       }
     } catch (error) {
-      console.error('Failed to like startup:', error);
-      toast.error('Failed to like startup');
+      console.error("Failed to like startup:", error);
+      toast.error("Couldn't register that. Please try again.");
     }
   };
 
   const handleDislike = async () => {
-    if (!user) {
-      toast.error('Please log in to dislike startups');
-      navigate('/login');
-      return;
-    }
-
+    if (!user) return requireLogin("rate startups");
     try {
       if (hasDislike) {
         await recommendationAPI.undislikeStartup(id);
         setHasDislike(false);
-        toast.success('Dislike removed');
       } else {
         await recommendationAPI.dislikeStartup(id);
         setHasDislike(true);
         setHasLike(false);
-        toast.success('Startup disliked');
       }
     } catch (error) {
-      console.error('Failed to dislike startup:', error);
-      toast.error('Failed to dislike startup');
-    }
-  };
-
-  const checkAppliedPositions = async () => {
-    // Also check which startups the user has applied to (for one-application-per-startup rule)
-    if (!user || isInvestor()) return;
-
-    try {
-      const response = await userAPI.getUserApplications();
-      console.log('[StartupDetails] Checking applied positions and startups');
-
-      const applications = response.data.results || response.data;
-
-      if (Array.isArray(applications)) {
-        // Extract position IDs
-        const appliedIds = new Set(
-          applications
-            .filter(app => app.position && app.position.id)
-            .map(app => app.position.id)
-        );
-
-        // Extract startup IDs (to check if user has applied to any position in this startup)
-        const appliedStartupIdsSet = new Set(
-          applications
-            .filter(app => app.startup && app.startup.id)
-            .map(app => app.startup.id)
-        );
-
-        console.log('[StartupDetails] Applied position IDs:', Array.from(appliedIds));
-        console.log('[StartupDetails] Applied startup IDs:', Array.from(appliedStartupIdsSet));
-        setAppliedPositionIds(appliedIds);
-        setAppliedStartupIds(appliedStartupIdsSet);
-      }
-    } catch (error) {
-      console.error('Failed to check applied positions:', error);
+      console.error("Failed to dislike startup:", error);
+      toast.error("Couldn't register that. Please try again.");
     }
   };
 
   const toggleFavorite = async () => {
-    // Check if user is authenticated
-    if (!user) {
-      toast.error('Please log in to use favorites');
-      navigate('/login');
-      return;
-    }
-
-    console.log('Toggle Favorite - Current State:', isFavorited);
-    console.log('Toggle Favorite - Startup ID:', id);
-
+    if (!user) return requireLogin("save startups");
     try {
       if (isFavorited) {
-        // Remove from favorites using DELETE
-        console.log('Removing from favorites...');
         await startupAPI.deleteFavorite(id);
         setIsFavorited(false);
-        console.log('Successfully removed from favorites');
-        toast.success('Removed from favorites');
+        toast.success("Removed from saved.");
       } else {
-        // Add to favorites using POST
-        console.log('Adding to favorites...');
         await startupAPI.toggleFavorite(id);
         setIsFavorited(true);
-        console.log('Successfully added to favorites');
-        toast.success('Added to favorites');
+        toast.success("Saved.");
       }
     } catch (error) {
-      console.error('Failed to toggle favorite:', error);
-      console.error('Error response:', error.response?.data);
-
-      // Handle specific authentication errors
+      console.error("Failed to toggle favorite:", error);
       if (error.response?.status === 403 || error.response?.status === 401) {
-        toast.error('Please log in to use favorites');
-        navigate('/login');
+        requireLogin("save startups");
       } else {
-        toast.error('Failed to update favorites');
+        toast.error("Couldn't update your saved startups.");
       }
     }
   };
 
   const expressInterest = async () => {
-    // Check if user is authenticated
-    if (!user || !isInvestor()) {
-      toast.error('Please log in as an investor to express interest');
-      navigate('/login');
-      return;
-    }
-
+    if (!user || !isInvestor()) return requireLogin("express interest as an investor");
     if (!interestMessage.trim()) {
-      toast.error('Please enter a message');
+      toast.error("Add a short message first.");
       return;
     }
 
+    setSendingInterest(true);
     try {
       await startupAPI.expressInterest(id, { message: interestMessage });
       setHasInterest(true);
-      setInterestMessage('');
-      toast.success('Interest expressed successfully!');
+      setInterestMessage("");
+      toast.success("Interest sent to the founder.");
     } catch (error) {
-      console.error('Failed to express interest:', error);
-
-      // Handle specific authentication errors
+      console.error("Failed to express interest:", error);
       if (error.response?.status === 403 || error.response?.status === 401) {
-        toast.error('Please log in to express interest');
-        navigate('/login');
+        requireLogin("express interest");
       } else {
-        toast.error('Failed to express interest');
+        toast.error("Couldn't send your interest. Please try again.");
       }
-    }
-  };
-
-  const handleConvertToMarketplace = async (e) => {
-    e.preventDefault();
-    setConverting(true);
-
-    try {
-      await startupAPI.convertToMarketplace(id, convertFormData);
-      toast.success('Startup successfully converted to Marketplace!');
-      setShowConvertModal(false);
-      // Reload startup details to reflect the change
-      await loadStartupDetails();
-    } catch (error) {
-      console.error('Failed to convert startup:', error);
-      const errorMessage = error.response?.data?.detail || error.response?.data?.error || 'Failed to convert startup';
-      toast.error(errorMessage);
     } finally {
-      setConverting(false);
+      setSendingInterest(false);
     }
   };
 
-  // Helper function to parse currency values to numbers
-  const parseCurrency = (value) => {
-    if (!value) return 0;
-    // Remove $, commas, and any whitespace, then parse to float
-    const cleaned = String(value).replace(/[$,\s]/g, '').trim();
-    const parsed = parseFloat(cleaned);
-    return isNaN(parsed) ? 0 : parsed;
-  };
-
-  // Financial Charts Component
-  const FinancialChart = ({ startup }) => {
-    const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
-
-    useEffect(() => {
-      const handleResize = () => setIsMobile(window.innerWidth <= 768);
-      window.addEventListener('resize', handleResize);
-      return () => window.removeEventListener('resize', handleResize);
-    }, []);
-
-    const revenueData = [
-      {
-        label: 'TTM',
-        revenue: parseCurrency(startup.performance?.ttmRevenue || startup.ttm_revenue || 0)
-      },
-      {
-        label: 'Last Month',
-        revenue: parseCurrency(startup.performance?.lastMonthRevenue || startup.last_month_revenue || 0)
-      },
-      {
-        label: 'Current',
-        revenue: parseCurrency(startup.revenue || 0)
-      }
-    ];
-
-    const profitData = [
-      {
-        label: 'TTM',
-        profit: parseCurrency(startup.performance?.ttmProfit || startup.ttm_profit || 0)
-      },
-      {
-        label: 'Last Month',
-        profit: parseCurrency(startup.performance?.lastMonthProfit || startup.last_month_profit || 0)
-      },
-      {
-        label: 'Current',
-        profit: parseCurrency(startup.profit || 0)
-      }
-    ];
-
-    const askingPrice = parseCurrency(startup.asking_price || 0);
-
-    // Calculate max values for Y-axes
-    const maxRevenue = Math.max(...revenueData.map(d => d.revenue));
-    const maxProfit = Math.max(...profitData.map(d => d.profit));
-    const revenueYAxisMax = maxRevenue > 0 ? Math.ceil(maxRevenue * 1.2) : 10000;
-    const profitYAxisMax = Math.max(maxProfit, askingPrice) > 0 ? Math.ceil(Math.max(maxProfit, askingPrice) * 1.2) : 10000;
-
-    const chartHeight = isMobile ? 320 : 450;
-    const barMargin = isMobile ? { top: 20, right: 10, left: -20, bottom: 40 } : { top: 30, right: 40, left: 30, bottom: 70 };
-    const lineMargin = isMobile ? { top: 20, right: 30, left: -10, bottom: 40 } : { top: 30, right: 120, left: 50, bottom: 70 };
-    const fontSize = isMobile ? 11 : 14;
-
-    return (
-      <div className={styles.chartsWrapper}>
-        {/* Revenue Bar Chart */}
-        <div className={styles.chartSection}>
-          <h4 className={styles.chartTitle}>Revenue Comparison</h4>
-          <ResponsiveContainer width="100%" height={chartHeight}>
-            <BarChart data={revenueData} margin={barMargin}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis
-                dataKey="label"
-                tick={{ fontSize: fontSize, fill: '#374151', fontWeight: 600 }}
-                label={!isMobile ? { value: 'Time Period', position: 'insideBottom', offset: -10, style: { textAnchor: 'middle', fontSize: 14, fill: '#374151', fontWeight: 700 } } : null}
-              />
-              <YAxis
-                tick={{ fontSize: fontSize, fill: '#374151', fontWeight: 600 }}
-                label={!isMobile ? { value: 'Amount ($)', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fontSize: 14, fill: '#374151', fontWeight: 700 } } : null}
-                domain={[0, revenueYAxisMax]}
-                width={isMobile ? 50 : 80}
-              />
-              <Tooltip
-                formatter={(value) => [`$${value.toLocaleString()}`, 'Revenue']}
-                labelFormatter={(label) => `Period: ${label}`}
-                contentStyle={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  fontSize: isMobile ? '12px' : '14px',
-                  fontWeight: 600
-                }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '10px', fontWeight: 600, fontSize: fontSize }} />
-              <Bar
-                dataKey="revenue"
-                fill="#2563eb"
-                name="Revenue"
-                radius={[8, 8, 0, 0]}
-              >
-                <LabelList
-                  dataKey="revenue"
-                  position="top"
-                  formatter={(value) => `$${value.toLocaleString()}`}
-                  style={{ fill: '#1f2937', fontSize: isMobile ? '10px' : '12px', fontWeight: 600 }}
-                />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        {/* Profit Line Chart */}
-        <div className={styles.chartSection}>
-          <h4 className={styles.chartTitle}>Profit Comparison</h4>
-          <ResponsiveContainer width="100%" height={chartHeight}>
-            <LineChart data={profitData} margin={lineMargin}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis
-                dataKey="label"
-                tick={{ fontSize: fontSize, fill: '#374151', fontWeight: 600 }}
-                label={!isMobile ? { value: 'Time Period', position: 'insideBottom', offset: -10, style: { textAnchor: 'middle', fontSize: 14, fill: '#374151', fontWeight: 700 } } : null}
-              />
-              <YAxis
-                tick={{ fontSize: fontSize, fill: '#374151', fontWeight: 600 }}
-                label={!isMobile ? { value: 'Amount ($)', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle', fontSize: 14, fill: '#374151', fontWeight: 700 } } : null}
-                domain={[0, profitYAxisMax]}
-                width={isMobile ? 50 : 80}
-              />
-              <Tooltip
-                formatter={(value) => [`$${value.toLocaleString()}`, 'Profit']}
-                labelFormatter={(label) => `Period: ${label}`}
-                contentStyle={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  fontWeight: 600
-                }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '20px', fontWeight: 600 }} />
-              <Line
-                type="monotone"
-                dataKey="profit"
-                stroke="#f97316"
-                strokeWidth={3}
-                dot={{ r: 8, fill: '#f97316', strokeWidth: 2, stroke: '#fff' }}
-                activeDot={{ r: 10 }}
-                name="Profit"
-              >
-                <LabelList
-                  dataKey="profit"
-                  position="top"
-                  formatter={(value) => `$${value.toLocaleString()}`}
-                  style={{ fill: '#1f2937', fontSize: '12px', fontWeight: 600 }}
-                  offset={10}
-                />
-              </Line>
-              {askingPrice > 0 && (
-                <ReferenceLine
-                  y={askingPrice}
-                  stroke="#6b7280"
-                  strokeDasharray="5 5"
-                  strokeWidth={2}
-                >
-                  <Label
-                    value={`$${askingPrice.toLocaleString()}`}
-                    position="left"
-                    offset={15}
-                    style={{
-                      fontSize: 13,
-                      fill: '#000000',
-                      fontWeight: 700,
-                      backgroundColor: 'rgba(255, 255, 255, 0.98)',
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      border: '2px solid #6b7280',
-                      boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-                    }}
-                  />
-                  <Label
-                    value="Asking Price"
-                    position="right"
-                    offset={20}
-                    style={{
-                      fontSize: 13,
-                      fill: '#6b7280',
-                      fontWeight: 600,
-                      backgroundColor: 'rgba(255, 255, 255, 0.95)',
-                      padding: '4px 8px',
-                      borderRadius: '4px',
-                      border: '1px solid #e5e7eb'
-                    }}
-                  />
-                </ReferenceLine>
-              )}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    );
-  };
+  /* ── States ── */
 
   if (loading) {
     return (
-      <>
+      <div className={styles.page}>
         <Navbar />
-        <div style={{ minHeight: 'calc(100vh - 120px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div style={{
-            width: '48px',
-            height: '48px',
-            border: '4px solid #e2e8f0',
-            borderTop: '4px solid #25224A',
-            borderRadius: '50%',
-            animation: 'spin 0.8s linear infinite',
-          }} />
-          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-        </div>
+        <main className={styles.body}>
+          <Container>
+            <div className={styles.centre} role="status" aria-live="polite">
+              <div className={styles.spinner} aria-hidden="true" />
+              <p className={styles.centreText}>Loading</p>
+            </div>
+          </Container>
+        </main>
         <Footer />
-      </>
+      </div>
     );
   }
 
   if (!startup) {
     return (
-      <>
+      <div className={styles.page}>
         <Navbar />
-        <div className={styles.container}>
-          <div className={styles.error}>Startup not found</div>
-        </div>
+        <main className={styles.body}>
+          <Container>
+            <div className={styles.centre}>
+              <p className={styles.centreText}>We couldn&apos;t find that startup.</p>
+              <Button to="/search">Browse startups</Button>
+            </div>
+          </Container>
+        </main>
         <Footer />
-      </>
+      </div>
     );
   }
 
-  const SITE_URL = 'https://startlnk.xyz';
-  const startupUrl = startup ? `${SITE_URL}/startupdetail/${startup.id}` : SITE_URL;
-  const founderName = startup?.owner?.full_name || startup?.owner?.username || 'Founder';
-  const descExcerpt = startup?.description
-    ? startup.description.slice(0, 155) + (startup.description.length > 155 ? '...' : '')
-    : '';
-  const typeLabel = startup?.type === 'collaboration' ? 'Startup Collaboration' : 'Startup Marketplace';
+  /* ── Derived ── */
 
-  const startupSchema = startup ? [
+  const isOwner = user?.id === startup.owner?.id;
+  const isCollaboration = startup.type === "collaboration";
+  const founder = displayName(startup.owner) || "Founder";
+  const appliedToStartup = appliedStartupIds.has(startup.id);
+
+  const teamMembers = [
+    { id: `founder-${startup.owner?.id}`, user: startup.owner, role: "Founder" },
+    ...(startup.team_members || []).filter((m) => m.user?.id !== startup.owner?.id),
+  ];
+  const teamPages = Math.max(1, Math.ceil(teamMembers.length / TEAM_PER_PAGE));
+  const shownTeam = teamMembers.slice(
+    (teamPage - 1) * TEAM_PER_PAGE,
+    teamPage * TEAM_PER_PAGE
+  );
+
+  const facts = isCollaboration
+    ? [
+        ["Industry", startup.field],
+        ["Stage", startup.phase],
+        ["Team size", startup.team_size],
+        ["Model", startup.category ? formatLabel(startup.category) : null],
+      ]
+    : [
+        ["Asking price", startup.asking_price],
+        ["Revenue", startup.revenue],
+        ["Profit", startup.profit],
+        ["Industry", startup.field],
+      ];
+
+  const startupUrl = `${SITE_URL}/startupdetail/${startup.id}`;
+  const typeLabel = isCollaboration ? "Startup Collaboration" : "Startup Marketplace";
+  const descExcerpt = startup.description
+    ? startup.description.slice(0, 155) + (startup.description.length > 155 ? "…" : "")
+    : "";
+
+  const startupSchema = [
     {
       "@context": "https://schema.org",
       "@type": "Organization",
-      "name": startup.title,
-      "description": startup.description,
-      "url": startupUrl,
-      "founder": { "@type": "Person", "name": founderName }
+      name: startup.title,
+      description: startup.description,
+      url: startupUrl,
+      founder: { "@type": "Person", name: founder },
     },
-    ...(positions || []).slice(0, 5).map(p => ({
+    ...positions.slice(0, 5).map((p) => ({
       "@context": "https://schema.org",
       "@type": "JobPosting",
-      "title": p.title,
-      "description": p.description || `Join ${startup.title} as ${p.title}`,
-      "datePosted": (p.created_at || '').slice(0, 10),
-      "employmentType": "OTHER",
-      "hiringOrganization": { "@type": "Organization", "name": startup.title, "sameAs": startupUrl },
-      "jobLocation": { "@type": "Place", "address": { "@type": "PostalAddress", "addressCountry": "PK" } },
-      "directApply": true,
-      "url": startupUrl
+      title: p.title,
+      description: p.description || `Join ${startup.title} as ${p.title}`,
+      datePosted: (p.created_at || "").slice(0, 10),
+      employmentType: "OTHER",
+      hiringOrganization: {
+        "@type": "Organization",
+        name: startup.title,
+        sameAs: startupUrl,
+      },
+      jobLocation: {
+        "@type": "Place",
+        address: { "@type": "PostalAddress", addressCountry: "PK" },
+      },
+      directApply: true,
+      url: startupUrl,
     })),
     {
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
-      "itemListElement": [
-        {"@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL},
-        {"@type": "ListItem", "position": 2, "name": typeLabel, "item": `${SITE_URL}/${startup.type}`},
-        {"@type": "ListItem", "position": 3, "name": startup.title, "item": startupUrl}
-      ]
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: typeLabel,
+          item: `${SITE_URL}/${startup.type}`,
+        },
+        { "@type": "ListItem", position: 3, name: startup.title, item: startupUrl },
+      ],
+    },
+  ];
+
+  /* The primary action depends on who's looking. */
+  const renderCta = () => {
+    if (isOwner) {
+      return (
+        <div className={styles.cta}>
+          {isCollaboration && (
+            <Button to={`/startups/${id}/positions`} fullWidth>
+              Manage positions
+            </Button>
+          )}
+          <Button to="/startups-with-applications" variant="secondary" fullWidth>
+            View applications
+          </Button>
+        </div>
+      );
     }
-  ] : null;
+
+    if (isInvestor()) {
+      return (
+        <div className={styles.cta}>
+          <Button
+            variant={hasInterest ? "secondary" : "primary"}
+            fullWidth
+            disabled={hasInterest}
+            onClick={() =>
+              document
+                .getElementById("interest")
+                ?.scrollIntoView({ behavior: "smooth", block: "center" })
+            }
+          >
+            {hasInterest ? "Interest sent" : "Express interest"}
+          </Button>
+          <p className={styles.ctaNote}>
+            {hasInterest
+              ? "The founder can see your interest."
+              : "Takes you to the message form."}
+          </p>
+        </div>
+      );
+    }
+
+    if (!isCollaboration) return null;
+
+    if (appliedToStartup) {
+      return (
+        <div className={styles.cta}>
+          <Button variant="secondary" fullWidth disabled>
+            Already applied
+          </Button>
+          <p className={styles.ctaNote}>One application per startup.</p>
+        </div>
+      );
+    }
+
+    if (positions.length === 0) {
+      return (
+        <div className={styles.cta}>
+          <Button variant="secondary" fullWidth disabled>
+            No open roles
+          </Button>
+          <p className={styles.ctaNote}>Check back — roles are posted here.</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className={styles.cta}>
+        <Button to={`/apply-for-collaboration/${id}`} fullWidth>
+          Apply to join
+        </Button>
+        <p className={styles.ctaNote}>
+          {positions.length === 1 ? "1 open role" : `${positions.length} open roles`}
+        </p>
+      </div>
+    );
+  };
 
   return (
-    <>
-      {startup && (
-        <SEOHead
-          title={`${startup.title} — ${typeLabel}`}
-          description={`${descExcerpt} Founded by ${founderName}. Explore this ${startup.category} startup on StartLnk.`}
-          canonical={startupUrl}
-          og={{
-            title: `${startup.title} | StartLnk Startup`,
-            description: descExcerpt,
-            url: startupUrl,
-            type: "website",
-          }}
-          twitter={{
-            title: `${startup.title} | StartLnk`,
-            description: descExcerpt,
-          }}
-          schema={startupSchema}
-        />
-      )}
+    <div className={styles.page}>
+      <SEOHead
+        title={`${startup.title} — ${typeLabel}`}
+        description={`${descExcerpt} Founded by ${founder}. Explore this ${startup.category} startup on StartLnk.`}
+        canonical={startupUrl}
+        og={{
+          title: `${startup.title} | StartLnk Startup`,
+          description: descExcerpt,
+          url: startupUrl,
+          type: "website",
+        }}
+        twitter={{
+          title: `${startup.title} | StartLnk`,
+          description: descExcerpt,
+        }}
+        schema={startupSchema}
+      />
       <Navbar />
-      <div className={styles.container}>
-        {/* Header with Title and Action Buttons */}
-        <div className={styles.headerSection}>
-          <h1 className={styles.title}>{startup.title}</h1>
 
-          <div className={styles.actionButtons}>
+      <main className={styles.body}>
+        <Container>
+          <Link to={isCollaboration ? "/collaboration" : "/marketplace"} className={styles.back}>
+            {BackIcon}
+            {isCollaboration ? "Open roles" : "Marketplace"}
+          </Link>
+
+          <div className={styles.masthead}>
+            <div className={styles.titleBlock}>
+              <h1 className={styles.title}>{startup.title}</h1>
+
+              <div className={styles.tags}>
+                {startup.category && (
+                  <Badge tone="neutral">{formatLabel(startup.category)}</Badge>
+                )}
+                {startup.type &&
+                  formatLabel(startup.type) !== formatLabel(startup.category || "") && (
+                    <Badge tone="neutral">{formatLabel(startup.type)}</Badge>
+                  )}
+                {startup.field && <Badge tone="neutral">{startup.field}</Badge>}
+              </div>
+
+              <div className={styles.founder}>
+                <Avatar
+                  src={startup.owner?.profile_picture}
+                  name={founder}
+                  size="md"
+                  ring
+                />
+                <span className={styles.founderText}>
+                  <span className={styles.founderName}>{founder}</span>
+                  <span className={styles.founderMeta}>
+                    Founder{startup.owner?.username ? ` · @${startup.owner.username}` : ""}
+                  </span>
+                </span>
+              </div>
+            </div>
+
             {user && (
-              <>
+              <div className={styles.reactions}>
                 <button
-                  className={`${styles.iconBtn} ${styles.likeBtn} ${hasLike ? styles.activeLike : ''}`}
-                  onClick={handleLike}
-                  title={hasLike ? 'Remove like' : 'Like this startup'}
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill={hasLike ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
-                </button>
-                <button
-                  className={`${styles.iconBtn} ${styles.dislikeBtn} ${hasDislike ? styles.activeDislike : ''}`}
-                  onClick={handleDislike}
-                  title={hasDislike ? 'Remove dislike' : 'Dislike this startup'}
-                >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill={hasDislike ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg>
-                </button>
-                <button
-                  className={`${styles.iconBtn} ${styles.favoriteBtn} ${isFavorited ? styles.activeFavorite : ''}`}
+                  type="button"
+                  className={cn(styles.icon, isFavorited && styles.iconSaved)}
                   onClick={toggleFavorite}
-                  title={isFavorited ? 'Remove favorite' : 'Add to favorites'}
+                  aria-pressed={isFavorited}
+                  title={isFavorited ? "Remove from saved" : "Save this startup"}
                 >
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill={isFavorited ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                  {HeartIcon(isFavorited)}
                 </button>
-              </>
+                <button
+                  type="button"
+                  className={cn(styles.icon, hasLike && styles.iconOn)}
+                  onClick={handleLike}
+                  aria-pressed={hasLike}
+                  title={hasLike ? "Remove like" : "Like — shows me more like this"}
+                >
+                  {ThumbUp(hasLike)}
+                </button>
+                <button
+                  type="button"
+                  className={cn(styles.icon, hasDislike && styles.iconOn)}
+                  onClick={handleDislike}
+                  aria-pressed={hasDislike}
+                  title={hasDislike ? "Remove dislike" : "Not for me — show fewer like this"}
+                >
+                  {ThumbDown(hasDislike)}
+                </button>
+              </div>
             )}
           </div>
-        </div>
 
-        {/* Founder Info */}
-        <div className={styles.founderRow}>
-          <div className={styles.founderAvatarWrapper}>
-            <div className={styles.founderAvatar}>
-              {startup.owner?.profile_picture && !imgError ? (
-                <img
-                  src={startup.owner.profile_picture}
-                  alt={startup.owner.full_name}
-                  onError={() => setImgError(true)}
-                />
-              ) : (
-                <div className={styles.founderAvatarPlaceholder}>
-                  {startup.owner?.username?.charAt(0).toUpperCase() || 'F'}
-                </div>
+          <div className={styles.layout}>
+            <div className={styles.main}>
+              {startup.description && (
+                <section className={styles.section}>
+                  <h2 className={styles.sectionTitle}>About</h2>
+                  <p className={styles.prose}>{startup.description}</p>
+                </section>
               )}
-            </div>
-          </div>
-          <div className={styles.founderInfo}>
-            <span className={styles.founderNameLabel}>
-              {startup.owner?.full_name?.toUpperCase() || 'FOUNDER'}{' '}
-              <span className={styles.usernameLabel}>@{startup.owner?.username}</span>
-            </span>
-            <span className={styles.founderRoleSeparator}>|</span>
-            <span className={styles.founderRoleLabel}>FOUNDER</span>
-          </div>
-        </div>
 
-        {/* Tags */}
-        <div className={styles.tags}>
-          <span className={`${styles.tag} ${styles.fund}`}>{startup.category}</span>
-          <span className={`${styles.tag} ${styles.equity}`}>{startup.type}</span>
-        </div>
-
-        {/* Description */}
-        <h3 className={styles.sectionTitle}>Description</h3>
-        <p className={styles.description}>
-          {startup.description}
-        </p>
-
-        <hr className={styles.divider} />
-
-        {/* Conditional Performance Section based on Type */}
-        {startup.type === 'marketplace' ? (
-          <>
-            <h3 className={styles.sectionTitle}>Financial Performance</h3>
-            <div className={styles.financePerformanceContainer}>
-              <div className={styles.metric}>
-                <span className={styles.financeMetricLabel}>TTM REVENUE</span>
-                <div className={styles.financeMetricContainer}>
-                  <img src="/Get Revenue.svg" alt="" />
-                  <p className={styles.financeMetricValue}>{startup.performance?.ttmRevenue || startup.ttm_revenue || '$0'}</p>
-                </div>
-              </div>
-              <div className={styles.metric}>
-                <span className={styles.financeMetricLabel}>TTM PROFIT</span>
-                <div className={styles.financeMetricContainer}>
-                  <img src="/Stocks Growth.svg" alt="" />
-                  <p className={styles.financeMetricValue}>{startup.performance?.ttmProfit || startup.ttm_profit || '$0'}</p>
-                </div>
-              </div>
-              <div className={styles.metric}>
-                <span className={styles.financeMetricLabel}>LAST MONTH REVENUE</span>
-                <div className={styles.financeMetricContainer}>
-                  <img src="/Profit.svg" alt="" />
-                  <p className={styles.financeMetricValue}>{startup.performance?.lastMonthRevenue || startup.last_month_revenue || '$0'}</p>
-                </div>
-              </div>
-              <div className={styles.metric}>
-                <span className={styles.financeMetricLabel}>LAST MONTH PROFIT</span>
-                <div className={styles.financeMetricContainer}>
-                  <img src="/Weak Financial Growth.svg" alt="" />
-                  <p className={styles.financeMetricValue}>{startup.performance?.lastMonthProfit || startup.last_month_profit || '$0'}</p>
-                </div>
-              </div>
-              <div className={styles.metric}>
-                <span className={styles.financeMetricLabel}>CURRENT REVENUE</span>
-                <div className={styles.financeMetricContainer}>
-                  <p className={styles.financeMetricValueTextOnly}>{startup.revenue || '$0'}</p>
-                </div>
-              </div>
-              <div className={styles.metric}>
-                <span className={styles.financeMetricLabel}>CURRENT PROFIT</span>
-                <div className={styles.financeMetricContainer}>
-                  <p className={styles.financeMetricValueTextOnly}>{startup.profit || '$0'}</p>
-                </div>
-              </div>
-              <div className={`${styles.metric} ${styles.fullWidthMetric || ''}`}>
-                <span className={styles.financeMetricLabel}>ASKING PRICE</span>
-                <div className={styles.financeMetricContainer}>
-                  <p className={styles.financeMetricValueTextOnly}>{startup.asking_price || '$0'}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Financial Performance Chart */}
-            <div className={styles.chartContainer}>
-              <h3 className={styles.sectionTitle}>Financial Performance Chart</h3>
-              <FinancialChart startup={startup} />
-            </div>
-          </>
-        ) : (
-          <>
-            <h3 className={`${styles.sectionTitle} ${styles.collabSectionTitle}`}>COLLABORATION DETAILS</h3>
-            <div className={`${styles.performance} ${styles.collabPerformance}`}>
-              <div className={`${styles.metric} ${styles.collabMetric}`}>
-                <span className={styles.collabMetricLabel}>INDUSTRY</span>
-                <p className={styles.collabMetricValue}>{startup.field || 'N/A'}</p>
-              </div>
-              <div className={`${styles.metric} ${styles.collabMetric}`}>
-                <span className={styles.collabMetricLabel}>CURRENT STAGE</span>
-                <p className={styles.collabMetricValue}>{startup.phase || 'N/A'}</p>
-              </div>
-              <div className={`${styles.metric} ${styles.collabMetric}`}>
-                <span className={styles.collabMetricLabel}>TEAM SIZE</span>
-                <p className={styles.collabMetricValue}>{startup.team_size || 'N/A'}</p>
-              </div>
-              <div className={`${styles.metric} ${styles.collabMetric}`}>
-                <span className={styles.collabMetricLabel}>CATEGORY</span>
-                <p className={styles.collabMetricValue}>
-                  {startup.category ? startup.category.charAt(0).toUpperCase() + startup.category.slice(1) : 'N/A'}
-                </p>
-              </div>
-            </div>
-          </>
-        )}
-
-        <hr className={styles.divider} />
-
-        {/* Meet the Team Section */}
-        <div className={styles.teamSection}>
-          <div className={styles.teamHeader}>
-            <div>
-              {/* <span className={styles.teamSubtitle}>COLLABORATORS</span> */}
-              <h3 className={styles.sectionTitle}>Meet our team</h3>
-            </div>
-          </div>
-
-          <div className={styles.teamGrid}>
-            {(() => {
-              const founder = {
-                id: `founder-${startup.owner?.id}`,
-                user: startup.owner,
-                role: 'Founder'
-              };
-              
-              // Filter out founder from team_members if they happen to be added there to avoid duplication
-              const collaborators = (startup.team_members || []).filter(m => m.user?.id !== startup.owner?.id);
-              const combinedTeam = [founder, ...collaborators];
-              
-              return combinedTeam
-                .slice((teamCurrentPage - 1) * 4, teamCurrentPage * 4)
-                .map((member) => (
-                  <div key={member.id} className={styles.teamMemberCard}>
-                    <div className={styles.memberAvatarWrapper}>
-                      <div className={styles.memberAvatar}>
-                        {member.user?.profile_picture ? (
-                          <img src={member.user.profile_picture} alt={member.user.username} />
-                        ) : (
-                          <div className={styles.memberAvatarPlaceholder}>
-                            {member.user?.username ? member.user.username.charAt(0).toUpperCase() : 'U'}
-                          </div>
-                        )}
+              {!isCollaboration && (
+                <section className={styles.section}>
+                  <h2 className={styles.sectionTitle}>Financials</h2>
+                  <div className={styles.metrics}>
+                    {[
+                      ["TTM revenue", startup.performance?.ttmRevenue || startup.ttm_revenue],
+                      ["TTM profit", startup.performance?.ttmProfit || startup.ttm_profit],
+                      [
+                        "Last month revenue",
+                        startup.performance?.lastMonthRevenue || startup.last_month_revenue,
+                      ],
+                      [
+                        "Last month profit",
+                        startup.performance?.lastMonthProfit || startup.last_month_profit,
+                      ],
+                    ].map(([label, value]) => (
+                      <div key={label} className={styles.metric}>
+                        <span className={styles.metricLabel}>{label}</span>
+                        <span className={styles.metricValue}>{value || "—"}</span>
                       </div>
-                    </div>
-                    <div className={styles.memberInfo}>
-                      <h4 className={styles.memberName}>
-                        {member.user?.full_name || (member.role === 'Founder' ? 'FOUNDER' : 'MEMBER')}{' '}
-                        <span className={styles.usernameLabel}>@{member.user?.username}</span>
-                      </h4>
-                      <p className={styles.memberRole}>{member.role?.toUpperCase()}</p>
-                    </div>
+                    ))}
                   </div>
-                ));
-            })()}
-          </div>
+                  <FinancialCharts startup={startup} />
+                </section>
+              )}
 
-          {(() => {
-            const collaborators = (startup.team_members || []).filter(m => m.user?.id !== startup.owner?.id);
-            const totalMembers = 1 + collaborators.length; // 1 for founder
-            
-            if (totalMembers > 4) {
-              return (
-                <div className={styles.paginationDots}>
-                  {Array.from({ length: Math.ceil(totalMembers / 4) }).map((_, idx) => (
-                    <button
-                      key={idx}
-                      className={`${styles.dot} ${teamCurrentPage === idx + 1 ? styles.activeDot : ''}`}
-                      onClick={() => setTeamCurrentPage(idx + 1)}
-                      aria-label={`Go to page ${idx + 1}`}
-                    />
+              <section className={styles.section}>
+                <h2 className={styles.sectionTitle}>Team</h2>
+                <div className={styles.team}>
+                  {shownTeam.map((member) => (
+                    <div key={member.id} className={styles.member}>
+                      <Avatar
+                        src={member.user?.profile_picture}
+                        name={displayName(member.user) || "Member"}
+                        size="md"
+                      />
+                      <span className={styles.memberText}>
+                        <span className={styles.memberName}>
+                          {displayName(member.user) || "Member"}
+                        </span>
+                        <span className={styles.memberRole}>{member.role}</span>
+                      </span>
+                    </div>
                   ))}
                 </div>
-              );
-            }
-            return null;
-          })()}
-        </div>
 
-        <hr className={styles.divider} />
-
-        {/* Positions - Only for Collaboration startups, Hidden for Investors */}
-        {!isInvestor() && startup?.type === 'collaboration' && (
-          <>
-            <h3 className={styles.sectionTitle}>Available Positions</h3>
-            <div className={styles.positions}>
-              {positions.length > 0 ? (
-                positions.map((position) => (
-                  <div key={position.id} className={styles.positionCard}>
-                    <h4 className={styles.positionTitle}>{position.title}</h4>
-                    <p className={styles.positionDescription}>{position.description}</p>
-                    {position.requirements && (
-                      <p className={styles.positionRequirements}>
-                        <strong>Requirements:</strong> {position.requirements}
-                      </p>
-                    )}
-                    {position.earn_through && (
-                      <p className={styles.positionEarn}>
-                        <strong>Earn Through:</strong> {position.earn_through}
-                      </p>
-                    )}
-                    {position.time_commitment && (
-                      <p className={styles.positionEarn}>
-                        <strong>Commitment:</strong> {position.time_commitment}
-                      </p>
-                    )}
-                    {/* Show Apply button for students OR entrepreneurs who don't own this startup */}
-                    {(isStudent() || (isEntrepreneur() && user?.id !== startup?.owner?.id)) && (
-                      appliedPositionIds.has(position.id) || appliedStartupIds.has(startup?.id) ? (
-                        <div className={styles.appliedBadge}>
-                          {appliedStartupIds.has(startup?.id) && !appliedPositionIds.has(position.id) ? (
-                            'You have already applied to one position for this startup'
-                          ) : (
-                            'Applied'
-                          )}
-                        </div>
-                      ) : (
-                        <Link
-                          to={`/apply-for-collaboration/${id}?position=${position.id}`}
-                          className={styles.applyButton}
-                        >
-                          Apply for this Position
-                        </Link>
-                      )
-                    )}
+                {teamPages > 1 && (
+                  <div className={styles.dots}>
+                    {Array.from({ length: teamPages }).map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        className={cn(styles.dot, teamPage === i + 1 && styles.dotOn)}
+                        onClick={() => setTeamPage(i + 1)}
+                        aria-label={`Team page ${i + 1}`}
+                        aria-current={teamPage === i + 1}
+                      />
+                    ))}
                   </div>
-                ))
-              ) : (
-                <div className={styles.noPositions}>
-                  {startup?.type === 'collaboration'
-                    ? 'No open positions at the moment. Check back later!'
-                    : 'This startup is not currently looking for team members.'}
-                </div>
+                )}
+              </section>
+
+              {!isInvestor() && isCollaboration && (
+                <section className={styles.section}>
+                  <h2 className={styles.sectionTitle}>Open roles</h2>
+
+                  {positions.length === 0 ? (
+                    <p className={styles.prose}>
+                      No roles are open right now. They appear here as the founder
+                      posts them.
+                    </p>
+                  ) : (
+                    <div className={styles.positions}>
+                      {positions.map((position) => {
+                        const canApply =
+                          isStudent() || (isEntrepreneur() && !isOwner);
+                        const alreadyThis = appliedPositionIds.has(position.id);
+
+                        return (
+                          <article key={position.id} className={styles.position}>
+                            <div className={styles.positionHead}>
+                              <h3 className={styles.positionTitle}>{position.title}</h3>
+                              <div className={styles.positionTerms}>
+                                {position.earn_through && (
+                                  <Badge tone="neutral">{position.earn_through}</Badge>
+                                )}
+                                {position.time_commitment && (
+                                  <Badge tone="neutral">{position.time_commitment}</Badge>
+                                )}
+                              </div>
+                            </div>
+
+                            {position.description && (
+                              <p className={styles.positionBody}>{position.description}</p>
+                            )}
+
+                            {position.requirements && (
+                              <div className={styles.positionReq}>
+                                <span className={styles.reqLabel}>Requirements</span>
+                                <p className={styles.positionBody}>
+                                  {position.requirements}
+                                </p>
+                              </div>
+                            )}
+
+                            {canApply && (
+                              <div className={styles.positionFoot}>
+                                {alreadyThis ? (
+                                  <span className={styles.applied}>
+                                    {TickIcon} Applied
+                                  </span>
+                                ) : appliedToStartup ? (
+                                  <span className={cn(styles.applied, styles.appliedMuted)}>
+                                    You&apos;ve already applied to this startup
+                                  </span>
+                                ) : (
+                                  <Button
+                                    to={`/apply-for-collaboration/${id}?position=${position.id}`}
+                                    size="sm"
+                                  >
+                                    Apply for this role
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {isInvestor() && (
+                <section className={styles.section} id="interest">
+                  <h2 className={styles.sectionTitle}>Express interest</h2>
+                  {hasInterest ? (
+                    <p className={styles.interestDone}>
+                      {TickIcon} The founder has your interest.
+                    </p>
+                  ) : (
+                    <div className={styles.interest}>
+                      <Input
+                        multiline
+                        rows={4}
+                        value={interestMessage}
+                        onChange={(e) => setInterestMessage(e.target.value)}
+                        placeholder="What interests you about this startup, and what you could bring beyond capital."
+                        aria-label="Message to the founder"
+                      />
+                      <div>
+                        <Button onClick={expressInterest} loading={sendingInterest}>
+                          Send to founder
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </section>
               )}
             </div>
 
-            {/* Entrepreneur Actions - Only for Collaboration startups */}
-            {isEntrepreneur() && user?.id === startup?.owner?.id && startup?.type === 'collaboration' && (
-              <div className={styles.entrepreneurActions}>
-                <Link to={`/startups/${id}/positions`} className={styles.manageButton}>
-                  Manage Positions
-                </Link>
+            <aside className={styles.rail}>
+              <div className={styles.card}>
+                <h2 className={styles.cardTitle}>At a glance</h2>
+                <div className={styles.facts}>
+                  {facts.map(([key, value]) => (
+                    <div key={key} className={styles.fact}>
+                      <span className={styles.factKey}>{key}</span>
+                      <span className={styles.factValue}>{value || "—"}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            )}
-          </>
-        )}
 
-        {/* Investor Express Interest Section - At End */}
-        {isInvestor() && (
-          <div className={styles.investorActions}>
-            {!hasInterest && (
-              <div className={styles.interestSection}>
-                <h3 className={styles.sectionTitle}>Express Your Interest</h3>
-                <textarea
-                  value={interestMessage}
-                  onChange={(e) => setInterestMessage(e.target.value)}
-                  placeholder="Express your interest in this startup..."
-                  className={styles.interestInput}
-                  rows="3"
-                />
-                <button
-                  className={styles.actionBtn}
-                  onClick={expressInterest}
-                >
-                  Express Interest
-                </button>
-              </div>
-            )}
-
-            {hasInterest && (
-              <div className={styles.interestStatus}>
-                ✅ Interest expressed
-              </div>
-            )}
+              {renderCta() && <div className={styles.card}>{renderCta()}</div>}
+            </aside>
           </div>
-        )}
-
-        {/* Convert to Marketplace - Disabled for Phase 2 
-        {isEntrepreneur() && user?.id === startup?.owner?.id && startup?.type === 'collaboration' && (
-          <div className={styles.entrepreneurActions}>
-            <button
-              className={styles.convertButton}
-              disabled
-              style={{ cursor: 'not-allowed', opacity: 0.5, position: 'relative' }}
-              title="Coming Soon — Marketplace conversion is not available yet"
-            >
-              Convert to Marketplace
-              <span style={{
-                marginLeft: '0.5rem',
-                background: '#ef4444', color: '#fff',
-                fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.05em',
-                padding: '2px 5px', borderRadius: '4px', textTransform: 'uppercase',
-                verticalAlign: 'middle'
-              }}>Comming Soon</span>
-            </button>
-          </div>
-        )}
-        */ }
-
-        {/* Convert to Marketplace Modal 
-        {showConvertModal && (
-          <div className={styles.modalOverlay} onClick={() => !converting && setShowConvertModal(false)}>
-            <div className={styles.modalContent} onClick={(e) => e.stopPropagation()}>
-              <h2 className={styles.modalTitle}>Convert Startup to Marketplace</h2>
-
-              <div className={styles.warningMessage}>
-                <strong>⚠️ Important:</strong> From now on, you will not be able to manage positions for this startup.
-                All existing positions will remain visible but cannot be managed or created after conversion.
-              </div>
-
-              <form onSubmit={handleConvertToMarketplace} className={styles.convertForm}>
-                <h4 className={styles.sectionSubtitle}>Financial Information (Required)</h4>
-
-                <div className={styles.formRow}>
-                  <div className={styles.formGroup}>
-                    <label>Current Revenue *</label>
-                    <input
-                      type="text"
-                      name="revenue"
-                      value={convertFormData.revenue}
-                      onChange={(e) => setConvertFormData({ ...convertFormData, revenue: e.target.value })}
-                      placeholder="e.g., $10,000/month"
-                      required
-                      disabled={converting}
-                    />
-                  </div>
-                  <div className={styles.formGroup}>
-                    <label>Current Profit *</label>
-                    <input
-                      type="text"
-                      name="profit"
-                      value={convertFormData.profit}
-                      onChange={(e) => setConvertFormData({ ...convertFormData, profit: e.target.value })}
-                      placeholder="e.g., $5,000/month"
-                      required
-                      disabled={converting}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.formRow}>
-                  <div className={styles.formGroup}>
-                    <label>Asking Price *</label>
-                    <input
-                      type="text"
-                      name="asking_price"
-                      value={convertFormData.asking_price}
-                      onChange={(e) => setConvertFormData({ ...convertFormData, asking_price: e.target.value })}
-                      placeholder="e.g., $100,000"
-                      required
-                      disabled={converting}
-                    />
-                  </div>
-                  <div className={styles.formGroup}>
-                    <label>TTM Revenue *</label>
-                    <input
-                      type="text"
-                      name="ttm_revenue"
-                      value={convertFormData.ttm_revenue}
-                      onChange={(e) => setConvertFormData({ ...convertFormData, ttm_revenue: e.target.value })}
-                      placeholder="e.g., $120,000"
-                      required
-                      disabled={converting}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.formRow}>
-                  <div className={styles.formGroup}>
-                    <label>TTM Profit *</label>
-                    <input
-                      type="text"
-                      name="ttm_profit"
-                      value={convertFormData.ttm_profit}
-                      onChange={(e) => setConvertFormData({ ...convertFormData, ttm_profit: e.target.value })}
-                      placeholder="e.g., $60,000"
-                      required
-                      disabled={converting}
-                    />
-                  </div>
-                  <div className={styles.formGroup}>
-                    <label>Last Month Revenue *</label>
-                    <input
-                      type="text"
-                      name="last_month_revenue"
-                      value={convertFormData.last_month_revenue}
-                      onChange={(e) => setConvertFormData({ ...convertFormData, last_month_revenue: e.target.value })}
-                      placeholder="e.g., $12,000"
-                      required
-                      disabled={converting}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.formRow}>
-                  <div className={styles.formGroup}>
-                    <label>Last Month Profit *</label>
-                    <input
-                      type="text"
-                      name="last_month_profit"
-                      value={convertFormData.last_month_profit}
-                      onChange={(e) => setConvertFormData({ ...convertFormData, last_month_profit: e.target.value })}
-                      placeholder="e.g., $6,000"
-                      required
-                      disabled={converting}
-                    />
-                  </div>
-                </div>
-
-                <div className={styles.modalActions}>
-                  <button
-                    type="button"
-                    className={styles.cancelButton}
-                    onClick={() => setShowConvertModal(false)}
-                    disabled={converting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className={styles.confirmButton}
-                    disabled={converting}
-                  >
-                    {converting ? 'Converting...' : 'Confirm Conversion'}
-                  </button>
-                </div>
-              </form>
-
-              // Circular Progress Indicator
-              {converting && (
-                <div className={styles.progressOverlay}>
-                  <div className={styles.progressModal}>
-                    <div className={styles.progressSpinner}></div>
-                    <p className={styles.progressText}>Converting to Marketplace...</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-        */ }
-      </div>
+        </Container>
+      </main>
 
       <Footer />
-    </>
+    </div>
   );
 };
 
