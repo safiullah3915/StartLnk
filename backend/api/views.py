@@ -72,14 +72,18 @@ def get_session_user(request):
 	  3. Django auth middleware                          ← cookie-based sessions
 	  4. Session data direct read                        ← last resort
 	"""
-	print(f"🔍 get_session_user called for path: {getattr(request, 'path', 'unknown')}")
-	print(f"🔍 Request headers: Authorization={request.META.get('HTTP_AUTHORIZATION', 'None')}, Cookie={request.META.get('HTTP_COOKIE', 'None')}")
+	# Never log the Authorization or Cookie header itself: under Gunicorn this
+	# goes to stdout and then to the journal, which would put live session ids
+	# and bearer tokens in the logs. Presence is all that is useful here.
+	print(f"🔍 get_session_user called for path: {getattr(request, 'path', 'unknown')} "
+	      f"(auth header: {'yes' if request.META.get('HTTP_AUTHORIZATION') else 'no'}, "
+	      f"cookie: {'yes' if request.META.get('HTTP_COOKIE') else 'no'})")
 
 	# ── Fast path: Redis / cache lookup (O(1), replaces table scan) ──────────
 	auth_header = request.META.get('HTTP_AUTHORIZATION')
 	if auth_header and auth_header.startswith('Bearer '):
 		auth_token = auth_header.split(' ')[1]
-		print(f"🔑 Found auth token in header: {auth_token[:10]}...")
+		print("🔑 Found auth token in header")
 
 		# Primary: direct cache lookup — O(1), ~0.1 ms
 		cached_user_id = cache.get(f"auth_token:{auth_token}")
@@ -391,7 +395,7 @@ class SignupView(generics.CreateAPIView):
 				request.session.save()
 				# Store token in Redis for O(1) lookup on subsequent requests
 				cache.set(f"auth_token:{auth_token}", str(user.id), timeout=_AUTH_TOKEN_TTL)
-				print(f"🔑 Auth token created and stored: {auth_token[:10]}...")
+				print("🔑 Auth token created and stored")
 				
 				response_data = {
 					"message": "Account created successfully",
@@ -563,7 +567,7 @@ class LoginView(generics.GenericAPIView):
 							secure=False,
 							domain=None
 						)
-						print(f"🍪 Session cookie + auth token set: {auth_token[:10]}...")
+						print("🍪 Session cookie + auth token set")
 					print(f"🎉 Login successful! Returning response with session cookie")
 					print("🔐=== END LOGIN DEBUG ===\n")
 					return response
@@ -2188,11 +2192,11 @@ class ConversationDetailView(generics.RetrieveAPIView):
 
 		except Conversation.DoesNotExist:
 			return Response({"error": "Conversation not found or already removed"}, status=status.HTTP_404_NOT_FOUND)
-		except Exception as e:
-			print(f"❌ Error during team removal: {str(e)}")
-			import traceback
-			traceback.print_exc()
-			return Response({"error": f"Failed to remove team: {str(e)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+		except Exception:
+			# Log the detail server-side, return a generic message: exception
+			# text can carry table and column names.
+			logging.getLogger('api').exception("Failed to remove team connection")
+			return Response({"error": "Failed to remove team"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class MessageListView(generics.ListCreateAPIView):

@@ -22,7 +22,7 @@ class JWTAuthentication(BaseAuthentication):
 			print("❌ No token provided, returning None (unauthenticated)")
 			return None
 		
-		print(f"🔐 Attempting to authenticate token: {token[:20]}...")
+		print("🔐 Attempting to authenticate token")
 		
 		try:
 			payload = jwt.decode(
@@ -70,14 +70,14 @@ class JWTAuthentication(BaseAuthentication):
 		# First try to get from cookie
 		token = request.COOKIES.get(settings.JWT_COOKIE_NAME)
 		if token:
-			print(f"✅ Found token in cookie '{settings.JWT_COOKIE_NAME}': {token[:20]}...")
+			print("✅ Found token in cookie")
 			return token
 		
 		# Fallback to Authorization header
 		auth_header = request.META.get('HTTP_AUTHORIZATION')
 		if auth_header and auth_header.startswith('Bearer '):
 			token = auth_header.split(' ')[1]
-			print(f"✅ Found token in Authorization header: {token[:20]}...")
+			print("✅ Found token in Authorization header")
 			return token
 		
 		print("❌ No JWT token found in cookies or Authorization header")

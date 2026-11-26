@@ -22,7 +22,7 @@ class BcryptAuthBackend(ModelBackend):
         print(f"{'='*80}")
         print(f"📧 Username/Email provided: {username}")
         print(f"🔑 Password provided: {'Yes' if password else 'No'}")
-        print(f"📋 Additional kwargs: {kwargs}")
+        print(f"📋 Additional kwargs: {sorted(kwargs)}")
         
         # Get email from username parameter (Django admin passes it as username)
         email = username or kwargs.get('email')
@@ -57,8 +57,7 @@ class BcryptAuthBackend(ModelBackend):
         
         # Verify password with bcrypt
         try:
-            print(f"🔒 Verifying password with bcrypt...")
-            print(f"🔒 Stored password (first 20 chars): {user.password[:20]}...")
+            print("🔒 Verifying password with bcrypt...")
             
             # Check if password is bcrypt hashed
             if user.password.startswith('$2b$') or user.password.startswith('$2a$'):
