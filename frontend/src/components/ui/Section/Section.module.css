@@ -1,0 +1,32 @@
+/* Vertical rhythm lives here so no page re-invents its own section padding —
+   that inconsistency is what made the old landing page's spacing drift. */
+.section {
+  position: relative;
+  padding-block: var(--sl-space-24);
+}
+
+.tight { padding-block: var(--sl-space-16); }
+.loose { padding-block: var(--sl-space-32); }
+
+/* A hairline that fades out at both ends — softer than a full-width rule. */
+.divided::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--sl-border) 20%,
+    var(--sl-border) 80%,
+    transparent
+  );
+}
+
+@media (max-width: 768px) {
+  .section { padding-block: var(--sl-space-16); }
+  .tight   { padding-block: var(--sl-space-12); }
+  .loose   { padding-block: var(--sl-space-20); }
+}

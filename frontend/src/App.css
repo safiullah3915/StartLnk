@@ -1,3 +1,15 @@
+/* ============================================================================
+   App-level chrome: route loader, page transition, pull-to-refresh overlay.
+   ----------------------------------------------------------------------------
+   These render above whichever page is mounting, so they have to work on both
+   the redesigned dark pages and the pages still on the light styling. Each one
+   below keeps its light appearance by default and gets a dark counterpart
+   under `html.sl-dark`, which the dark pages set while mounted.
+
+   Previously the loader was a hardcoded white sheet, which flashed white on
+   every navigation into a dark page.
+   ========================================================================= */
+
 .spinner-overlay {
   position: fixed;
   inset: 0;
@@ -6,16 +18,26 @@
   justify-content: center;
   background: rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   z-index: 9999;
 }
 
 .spinner {
-  width: 64px;
-  height: 64px;
-  border: 6px solid #e5e7eb;
-  border-top-color: #6366f1;
+  width: 48px;
+  height: 48px;
+  border: 3px solid #e5e7eb;
+  border-top-color: #5e61ff;
   border-radius: 50%;
-  animation: spin 0.9s linear infinite;
+  animation: spin 0.8s linear infinite;
+}
+
+html.sl-dark .spinner-overlay {
+  background: rgba(10, 9, 24, 0.82);
+}
+
+html.sl-dark .spinner {
+  border-color: rgba(255, 255, 255, 0.16);
+  border-top-color: var(--sl-electric-400);
 }
 
 @keyframes spin {
@@ -52,6 +74,10 @@
   padding-top: 20px;
 }
 
+html.sl-dark .refresh-overlay {
+  background: rgba(10, 9, 24, 0.6);
+}
+
 .refresh-icon-container {
   width: 48px;
   height: 48px;
@@ -64,9 +90,24 @@
   animation: spin 1s linear infinite;
 }
 
+html.sl-dark .refresh-icon-container {
+  background: var(--sl-surface-overlay);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+}
+
 .refresh-icon {
   width: 28px;
   height: 28px;
   object-fit: contain;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .refresh-icon-container {
+    animation-duration: 1.6s;
+  }
+
+  .page-transition {
+    transition: none;
+  }
+}

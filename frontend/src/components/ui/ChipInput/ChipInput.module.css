@@ -1,0 +1,42 @@
+/* Input + button for adding an answer that isn't in the suggestion list. */
+
+.row {
+  display: flex;
+  gap: var(--sl-space-2);
+  margin-top: var(--sl-space-3);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0 var(--sl-space-4);
+  font-size: var(--sl-text-sm);
+  color: var(--sl-text);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    box-shadow var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.input::placeholder {
+  color: var(--sl-text-muted);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--sl-electric-500);
+  box-shadow: 0 0 0 3px rgba(94, 97, 255, 0.18);
+}
+
+.invalid {
+  border-color: var(--sl-danger-400);
+}
+
+.error {
+  display: block;
+  margin-top: var(--sl-space-2);
+  font-size: var(--sl-text-xs);
+  color: var(--sl-danger-400);
+}

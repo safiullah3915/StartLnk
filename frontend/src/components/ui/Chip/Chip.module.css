@@ -1,0 +1,69 @@
+/* Toggle pill for multi-select questions. A real <button> with
+   aria-pressed, so its state is announced rather than only coloured. */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sl-space-2);
+  padding: var(--sl-space-2) var(--sl-space-4);
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-medium);
+  color: var(--sl-text-tertiary);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-full);
+  cursor: pointer;
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out),
+    color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.chip:hover {
+  border-color: var(--sl-border-strong);
+  color: var(--sl-text);
+}
+
+.chip:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-focus-ring);
+}
+
+/* Selected chips are filled rather than tinted. A 14% wash on a dark canvas
+   was nearly invisible once a few were picked, and the state needs to be
+   readable at a glance across a wrapped grid of fifteen options.
+
+   Weight shifts with the fill, so selection survives being read in
+   greyscale rather than resting on colour alone. */
+.selected {
+  color: var(--sl-text-on-electric);
+  background-color: var(--sl-electric-500);
+  border-color: var(--sl-electric-400);
+  font-weight: var(--sl-weight-semibold);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 2px 10px -3px rgba(94, 97, 255, 0.6);
+}
+
+/* `.chip:hover` outranks `.selected` on specificity, so without this a
+   selected chip visibly lost its fill the moment the pointer touched it —
+   which is a good part of why the state read as faint. */
+.selected:hover {
+  color: var(--sl-text-on-electric);
+  background-color: var(--sl-electric-400);
+  border-color: var(--sl-electric-300);
+}
+
+/* Shown on chips the user added themselves, so they can take them back off. */
+.remove {
+  display: inline-flex;
+  margin-right: calc(var(--sl-space-1) * -1);
+  opacity: 0.6;
+}
+
+.remove svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.chip:hover .remove {
+  opacity: 1;
+}

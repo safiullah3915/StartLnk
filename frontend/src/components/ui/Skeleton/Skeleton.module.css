@@ -1,0 +1,36 @@
+.skeleton {
+  display: block;
+  background-color: var(--sl-surface-overlay);
+  border-radius: var(--sl-radius-sm);
+  position: relative;
+  overflow: hidden;
+}
+
+/* A sweep rather than a pulse: pulsing opacity on a dark canvas reads as a
+   flicker, whereas a sweep reads as loading. */
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.06),
+    transparent
+  );
+  animation: sweep 1.4s var(--sl-ease-in-out) infinite;
+}
+
+.text   { height: 0.75rem; border-radius: var(--sl-radius-xs); }
+.title  { height: 1.5rem;  border-radius: var(--sl-radius-xs); }
+.circle { border-radius: 50%; }
+.block  { border-radius: var(--sl-radius-lg); }
+
+@keyframes sweep {
+  to { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after { animation: none; }
+}

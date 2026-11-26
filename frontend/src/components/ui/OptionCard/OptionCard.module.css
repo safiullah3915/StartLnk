@@ -1,0 +1,131 @@
+/* A selectable card. Used for single-choice questions where the options need
+   a line of explanation — a native radio list can't carry that without
+   becoming cramped. Still renders a real radio/checkbox underneath so
+   keyboard and screen-reader behaviour is the browser's, not ours. */
+
+.card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sl-space-3);
+  padding: var(--sl-space-4);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-md);
+  cursor: pointer;
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.card:hover {
+  border-color: var(--sl-border-strong);
+  background-color: var(--sl-surface-raised);
+}
+
+.input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+/* The ring is a box-shadow rather than a thicker border so the card does not
+   shift by a pixel when selected. */
+.selected {
+  border-color: var(--sl-electric-500);
+  background-color: var(--sl-electric-tint);
+  box-shadow: 0 0 0 1px var(--sl-electric-500),
+    0 8px 24px -10px rgba(94, 97, 255, 0.7);
+}
+
+/* `.card:hover` outranks `.selected`, so a selected card was reverting to the
+   plain hover surface under the pointer. */
+.selected:hover {
+  border-color: var(--sl-electric-400);
+  background-color: rgba(94, 97, 255, 0.22);
+}
+
+.selected .label {
+  color: var(--sl-text);
+}
+
+.selected .hint {
+  color: var(--sl-text-tertiary);
+}
+
+/* The ring is on the label, so it appears for keyboard users via the hidden
+   input's focus state. */
+.input:focus-visible + .marker {
+  box-shadow: var(--sl-focus-ring);
+}
+
+.marker {
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0.125rem;
+  border: 1.5px solid var(--sl-border-strong);
+  background-color: var(--sl-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.radio {
+  border-radius: 50%;
+}
+
+.checkbox {
+  border-radius: var(--sl-radius-xs);
+}
+
+.selected .marker {
+  border-color: var(--sl-electric-500);
+  background-color: var(--sl-electric-500);
+}
+
+.markerDot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background-color: #fff;
+  opacity: 0;
+  transition: opacity var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.selected .markerDot {
+  opacity: 1;
+}
+
+.markerTick {
+  width: 0.625rem;
+  height: 0.625rem;
+  opacity: 0;
+  color: #fff;
+  transition: opacity var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.selected .markerTick {
+  opacity: 1;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--sl-text-base);
+  font-weight: var(--sl-weight-medium);
+  color: var(--sl-text);
+}
+
+.hint {
+  font-size: var(--sl-text-xs);
+  line-height: var(--sl-leading-snug);
+  color: var(--sl-text-muted);
+}

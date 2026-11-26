@@ -1,0 +1,43 @@
+.avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: var(--sl-surface-brand);
+  color: var(--sl-text);
+  font-weight: var(--sl-weight-semibold);
+  line-height: 1;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.xs { width: 1.5rem;   height: 1.5rem;   font-size: var(--sl-text-2xs); }
+.sm { width: 2rem;     height: 2rem;     font-size: var(--sl-text-xs); }
+.md { width: 2.5rem;   height: 2.5rem;   font-size: var(--sl-text-sm); }
+.lg { width: 3.25rem;  height: 3.25rem;  font-size: var(--sl-text-md); }
+.xl { width: 4.5rem;   height: 4.5rem;   font-size: var(--sl-text-xl); }
+
+/* A gradient ring that reads as "you" in the navbar without a second colour. */
+.ring {
+  padding: 2px;
+  background-image: linear-gradient(
+    135deg,
+    var(--sl-signal-500),
+    var(--sl-electric-500)
+  );
+  border-radius: 50%;
+  display: inline-flex;
+}
+
+.ring > .avatar {
+  border: 2px solid var(--sl-bg);
+}

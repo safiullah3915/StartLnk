@@ -1,0 +1,66 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--sl-surface-raised);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-lg);
+  color: var(--sl-text-secondary);
+}
+
+/* Padding is a prop rather than baked in, because cards wrap everything from
+   dense table rows to hero panels. */
+.pad-none { padding: 0; }
+.pad-sm   { padding: var(--sl-space-4); }
+.pad-md   { padding: var(--sl-space-6); }
+.pad-lg   { padding: var(--sl-space-8); }
+
+/* ── Tones ─────────────────────────────────────────────────────────────── */
+
+.flat {
+  background-color: var(--sl-surface);
+}
+
+.raised {
+  background-color: var(--sl-surface-raised);
+  box-shadow: var(--sl-shadow-md);
+}
+
+/* Glass is for content that sits over the hero gradient. */
+.glass {
+  background-color: var(--sl-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: var(--sl-border-strong);
+  box-shadow: var(--sl-shadow-lg);
+}
+
+/* The one highlighted card per view — a recommended plan, the active role. */
+.accent {
+  background-color: var(--sl-surface-raised);
+  border-color: var(--sl-border-electric);
+  box-shadow: 0 0 0 1px rgba(94, 97, 255, 0.12),
+    0 20px 48px -20px rgba(94, 97, 255, 0.55);
+}
+
+/* ── Interaction ───────────────────────────────────────────────────────── */
+
+.interactive {
+  cursor: pointer;
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out),
+    transform var(--sl-duration-fast) var(--sl-ease-out),
+    box-shadow var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.interactive:hover {
+  border-color: var(--sl-border-strong);
+  background-color: var(--sl-surface-overlay);
+  transform: translateY(-2px);
+  box-shadow: var(--sl-shadow-lg);
+}
+
+.interactive:focus-visible {
+  outline: none;
+  box-shadow: var(--sl-focus-ring);
+}

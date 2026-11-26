@@ -1,0 +1,105 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-2);
+  width: 100%;
+}
+
+.label {
+  font-size: var(--sl-text-sm);
+  font-weight: var(--sl-weight-medium);
+  color: var(--sl-text-secondary);
+}
+
+.optional {
+  margin-left: var(--sl-space-2);
+  font-weight: var(--sl-weight-regular);
+  color: var(--sl-text-muted);
+}
+
+.wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input {
+  width: 100%;
+  height: 2.875rem;
+  padding: 0 var(--sl-space-4);
+  font-size: var(--sl-text-base);
+  color: var(--sl-text);
+  background-color: var(--sl-surface);
+  border: 1px solid var(--sl-border);
+  border-radius: var(--sl-radius-sm);
+  transition: border-color var(--sl-duration-fast) var(--sl-ease-out),
+    box-shadow var(--sl-duration-fast) var(--sl-ease-out),
+    background-color var(--sl-duration-fast) var(--sl-ease-out);
+}
+
+.input::placeholder {
+  color: var(--sl-text-muted);
+}
+
+.input:hover:not(:disabled) {
+  border-color: var(--sl-border-strong);
+}
+
+.input:focus {
+  outline: none;
+  background-color: var(--sl-surface-raised);
+  border-color: var(--sl-electric-500);
+  box-shadow: 0 0 0 3px rgba(94, 97, 255, 0.18);
+}
+
+.input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.textarea {
+  height: auto;
+  min-height: 7rem;
+  padding: var(--sl-space-3) var(--sl-space-4);
+  line-height: var(--sl-leading-normal);
+  resize: vertical;
+}
+
+/* Icon and affix slots reserve their own space so text never slides under. */
+.hasIconLeft .input { padding-left: 2.75rem; }
+.hasAffix .input    { padding-right: 3.75rem; }
+
+.iconLeft {
+  position: absolute;
+  left: var(--sl-space-4);
+  display: flex;
+  color: var(--sl-text-muted);
+  pointer-events: none;
+}
+
+.iconLeft svg { width: 1.125rem; height: 1.125rem; }
+
+.affix {
+  position: absolute;
+  right: var(--sl-space-3);
+  display: flex;
+  align-items: center;
+}
+
+.invalid .input {
+  border-color: var(--sl-danger-400);
+}
+
+.invalid .input:focus {
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.2);
+}
+
+.message {
+  font-size: var(--sl-text-xs);
+  color: var(--sl-text-muted);
+}
+
+.error {
+  font-size: var(--sl-text-xs);
+  color: var(--sl-danger-400);
+}

@@ -1,0 +1,242 @@
+/* ============================================================================
+   StartLnk Design Tokens — "Dark Premium"
+   ----------------------------------------------------------------------------
+   Single source of truth for colour, type, space, radius, elevation and motion.
+   Nothing in the app should hardcode a hex value again; if a value is missing
+   here, add it here rather than inlining it.
+
+   Naming: --sl-<category>-<role>. The `sl` prefix keeps these from colliding
+   with third-party CSS (react-select, react-toastify, recharts all inject
+   their own custom properties).
+   ========================================================================= */
+
+:root {
+  /* ── Palette: raw ramps ────────────────────────────────────────────────
+     Six named values carry the identity. Everything else is derived.
+
+       ink      #0A0918   deepest base — a violet-black, not a grey-black
+       slate    #14122B   primary surface
+       brand    #25224A   the existing StartLnk navy, promoted to "elevated"
+       electric #5E61FF   action  (brightened from brand #3E41F7 for dark bg)
+       signal   #22D3EE   state / progress (the cyan in the logo mark)
+       paper    #F2F3FA   text
+  */
+
+  /* Neutral ramp — violet-tinted so surfaces read as one family, never muddy */
+  --sl-neutral-950: #0a0918;
+  --sl-neutral-900: #0f0d20;
+  --sl-neutral-850: #14122b;
+  --sl-neutral-800: #1b1836;
+  --sl-neutral-750: #221e42;
+  --sl-neutral-700: #25224a;
+  --sl-neutral-600: #322e5e;
+  --sl-neutral-500: #474273;
+  --sl-neutral-400: #6b6693;
+  --sl-neutral-300: #918cb4;
+  --sl-neutral-200: #b9b5d2;
+  --sl-neutral-100: #dedbec;
+  --sl-neutral-50: #f2f3fa;
+
+  /* Electric — primary action. 600 is the legacy brand blue (#3E41F7). */
+  --sl-electric-300: #a5a7ff;
+  --sl-electric-400: #7c7fff;
+  --sl-electric-500: #5e61ff;
+  /* Width of the custom scrollbar drawn in base.css. Layouts that must
+     reserve room for it read this instead of hardcoding a number. */
+  --sl-scrollbar-width: 10px;
+  /* Selected-state wash for cards, chips and list rows. */
+  --sl-electric-tint: rgba(94, 97, 255, 0.16);
+  --sl-electric-600: #3e41f7;
+  --sl-electric-700: #2e31d6;
+  --sl-electric-800: #2427a8;
+
+  /* Signal — state and progress only. Never used as a call to action. */
+  --sl-signal-300: #67e8f9;
+  --sl-signal-400: #38bdf8;
+  --sl-signal-500: #22d3ee;
+  --sl-signal-600: #0ea5c4;
+
+  /* Semantic — carried over from the verification badges already in Dashboard
+     so existing status colours stay recognisable. */
+  --sl-success-400: #34d399;
+  --sl-success-600: #059669;
+  --sl-warning-400: #fbbf24;
+  --sl-warning-600: #d97706;
+  --sl-danger-400: #f87171;
+  --sl-danger-600: #dc2626;
+  --sl-info-400: #60a5fa;
+
+  /* ── Surfaces ──────────────────────────────────────────────────────────
+     Four steps only. More steps than this and elevation stops meaning
+     anything. `raised` is the brand navy, which is why cards feel on-brand
+     without any card ever naming the brand colour directly. */
+  --sl-bg: var(--sl-neutral-950);
+  --sl-surface: var(--sl-neutral-900);
+  --sl-surface-raised: var(--sl-neutral-850);
+  --sl-surface-overlay: var(--sl-neutral-800);
+  --sl-surface-brand: var(--sl-neutral-700);
+
+  /* Translucent surfaces for glass chrome. Kept separate from the solid ramp
+     because they must composite over arbitrary content. */
+  --sl-glass: rgba(20, 18, 43, 0.72);
+  --sl-glass-strong: rgba(10, 9, 24, 0.86);
+  --sl-glass-faint: rgba(255, 255, 255, 0.03);
+
+  /* ── Borders ───────────────────────────────────────────────────────────
+     Alpha-based so they sit correctly on any surface step. */
+  --sl-border-faint: rgba(255, 255, 255, 0.05);
+  --sl-border: rgba(255, 255, 255, 0.09);
+  --sl-border-strong: rgba(255, 255, 255, 0.16);
+  --sl-border-electric: rgba(94, 97, 255, 0.45);
+  --sl-border-signal: rgba(34, 211, 238, 0.4);
+
+  /* ── Text ──────────────────────────────────────────────────────────────
+     Four levels. `muted` is the floor — anything dimmer fails contrast. */
+  --sl-text: var(--sl-neutral-50);
+  --sl-text-secondary: var(--sl-neutral-200);
+  --sl-text-tertiary: var(--sl-neutral-300);
+  --sl-text-muted: var(--sl-neutral-400);
+  --sl-text-on-electric: #ffffff;
+  --sl-text-inverse: var(--sl-neutral-950);
+
+  /* ── Typography ────────────────────────────────────────────────────────
+     One family. The personality comes from tracking and optical weight,
+     not from a second typeface. */
+  --sl-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+    Roboto, Helvetica, Arial, sans-serif;
+  --sl-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  /* Type scale — 1.250 (major third), rounded to whole pixels at the small
+     end so UI chrome stays crisp. */
+  --sl-text-2xs: 0.6875rem; /* 11px — badges, overline data */
+  --sl-text-xs: 0.75rem; /*    12px — meta, captions          */
+  --sl-text-sm: 0.8125rem; /*  13px — dense UI, table cells    */
+  --sl-text-base: 0.9375rem; /* 15px — UI default              */
+  --sl-text-md: 1rem; /*        16px — body copy              */
+  --sl-text-lg: 1.125rem; /*    18px — lead paragraphs         */
+  --sl-text-xl: 1.375rem; /*    22px — card titles             */
+  --sl-text-2xl: 1.75rem; /*    28px — section headings        */
+  --sl-text-3xl: 2.25rem; /*    36px                           */
+  --sl-text-4xl: 3rem; /*       48px                           */
+  --sl-text-5xl: 3.75rem; /*    60px — display                 */
+  --sl-text-6xl: 4.5rem; /*     72px — hero display            */
+
+  --sl-weight-regular: 400;
+  --sl-weight-medium: 500;
+  --sl-weight-semibold: 600;
+  --sl-weight-bold: 700;
+  --sl-weight-black: 800;
+
+  /* Tracking tightens as size grows — the core of the display treatment. */
+  --sl-tracking-display: -0.035em;
+  --sl-tracking-tight: -0.02em;
+  --sl-tracking-normal: -0.01em;
+  --sl-tracking-wide: 0.02em;
+
+  --sl-leading-none: 1;
+  --sl-leading-display: 1.04;
+  --sl-leading-tight: 1.2;
+  --sl-leading-snug: 1.4;
+  --sl-leading-normal: 1.6;
+  --sl-leading-relaxed: 1.75;
+
+  /* Caps the measure at roughly 68 characters. */
+  --sl-measure: 34rem;
+  --sl-measure-wide: 44rem;
+  /* Single-column form pages (Apply, Pitch). Stepped wizards use the
+     tighter 42rem in WizardLayout, which is a deliberately different mode. */
+  --sl-measure-form: 48rem;
+
+  /* ── Space ─────────────────────────────────────────────────────────────
+     4px base. */
+  --sl-space-1: 0.25rem;
+  --sl-space-2: 0.5rem;
+  --sl-space-3: 0.75rem;
+  --sl-space-4: 1rem;
+  --sl-space-5: 1.25rem;
+  --sl-space-6: 1.5rem;
+  --sl-space-8: 2rem;
+  --sl-space-10: 2.5rem;
+  --sl-space-12: 3rem;
+  --sl-space-16: 4rem;
+  --sl-space-20: 5rem;
+  --sl-space-24: 6rem;
+  --sl-space-32: 8rem;
+
+  /* ── Radius ────────────────────────────────────────────────────────────
+     Deliberately differentiated by role. One radius on everything is the
+     tell of a template; here size tracks the element's weight. */
+  --sl-radius-xs: 6px; /*  chips, badges        */
+  /* Square icon-button sizes. These line up with the Button heights so an
+     icon control never sits a few pixels off the text button beside it:
+     sm matches Button sm, md matches Button md. lg is reserved for the
+     close affordance on a mobile overlay, where a larger touch target is
+     worth the extra pixels. */
+  --sl-control-sm: 2rem;
+  --sl-control-md: 2.5rem;
+  --sl-control-lg: 2.75rem;
+
+  --sl-radius-sm: 8px; /*  inputs, small buttons */
+  --sl-radius-md: 12px; /* buttons, tiles        */
+  --sl-radius-lg: 16px; /* cards                 */
+  --sl-radius-xl: 24px; /* hero panels, modals   */
+  --sl-radius-full: 999px;
+
+  /* ── Elevation ─────────────────────────────────────────────────────────
+     On a dark canvas a shadow alone is invisible, so each level pairs an
+     ambient shadow with a top inner highlight that reads as a lit edge. */
+  --sl-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sl-shadow-md: 0 4px 16px -2px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --sl-shadow-lg: 0 16px 40px -8px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --sl-shadow-xl: 0 32px 72px -16px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* The single glow. Used in the hero and on primary action only — if this
+     appears more than twice on a screen it has stopped meaning anything. */
+  --sl-glow-electric: 0 0 0 1px rgba(94, 97, 255, 0.35),
+    0 8px 32px -4px rgba(94, 97, 255, 0.45);
+  --sl-glow-signal: 0 0 24px -4px rgba(34, 211, 238, 0.5);
+
+  /* Focus ring — same on every interactive element, no exceptions. */
+  --sl-focus-ring: 0 0 0 2px var(--sl-bg), 0 0 0 4px var(--sl-electric-400);
+
+  /* ── Motion ────────────────────────────────────────────────────────────── */
+  --sl-duration-instant: 80ms;
+  --sl-duration-fast: 160ms;
+  --sl-duration-base: 240ms;
+  --sl-duration-slow: 420ms;
+  --sl-duration-deliberate: 700ms;
+
+  --sl-ease-out: cubic-bezier(0.21, 0.78, 0.35, 1);
+  --sl-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --sl-ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.3);
+
+  /* ── Layout ────────────────────────────────────────────────────────────── */
+  --sl-container: 1200px;
+  --sl-container-wide: 1400px;
+  --sl-container-narrow: 760px;
+  --sl-gutter: var(--sl-space-6);
+  --sl-navbar-height: 72px;
+
+  /* ── Z-index ───────────────────────────────────────────────────────────
+     Named so no one has to invent 9999 again. */
+  --sl-z-base: 1;
+  --sl-z-raised: 10;
+  --sl-z-sticky: 100;
+  --sl-z-navbar: 1000;
+  --sl-z-dropdown: 1100;
+  --sl-z-drawer: 1200;
+  --sl-z-modal: 1300;
+  --sl-z-toast: 1400;
+}
+
+/* Narrower gutters once there's no room for generous ones. */
+@media (max-width: 768px) {
+  :root {
+    --sl-gutter: var(--sl-space-4);
+    --sl-navbar-height: 64px;
+  }
+}

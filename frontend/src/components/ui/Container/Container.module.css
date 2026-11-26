@@ -1,0 +1,10 @@
+.container {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: var(--sl-gutter);
+  max-width: calc(var(--sl-container) + var(--sl-gutter) * 2);
+}
+
+.narrow { max-width: calc(var(--sl-container-narrow) + var(--sl-gutter) * 2); }
+.wide   { max-width: calc(var(--sl-container-wide)   + var(--sl-gutter) * 2); }
+.full   { max-width: none; }
