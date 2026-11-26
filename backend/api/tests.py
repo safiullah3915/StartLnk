@@ -164,9 +164,29 @@ class ApplicationTestCase(BcryptUserMixin, APITestCase):
     
     def test_apply_for_collaboration(self):
         """Test applying for a collaboration"""
-        url = reverse('apply_collaboration', kwargs={'pk': self.startup.id})
+        # self.startup is owned by self.user, and the API rightly rejects
+        # applying to your own startup, so this needs someone else's startup.
+        founder = self.create_bcrypt_user(
+            username='founder',
+            email='founder@example.com',
+            password='testpassword123'
+        )
+        other_startup = Startup.objects.create(
+            owner=founder,
+            title='Someone Elses Startup',
+            description='Test description for applications',
+            field='Technology',
+            type='collaboration'
+        )
+        other_position = Position.objects.create(
+            startup=other_startup,
+            title='Open Position',
+            description='Test position description'
+        )
+
+        url = reverse('apply_collaboration', kwargs={'pk': other_startup.id})
         application_data = {
-            'position_id': str(self.position.id),
+            'position_id': str(other_position.id),
             'cover_letter': 'This is my cover letter',
             'experience': 'I have 5 years of experience',
             'resume_url': 'https://example.com/resume.pdf'
@@ -176,6 +196,21 @@ class ApplicationTestCase(BcryptUserMixin, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertIn('message', response.data)
         self.assertTrue(Application.objects.filter(
+            applicant=self.user,
+            position=other_position
+        ).exists())
+
+    def test_cannot_apply_to_own_startup(self):
+        """Applying to a startup you own is rejected"""
+        url = reverse('apply_collaboration', kwargs={'pk': self.startup.id})
+        response = self.client.post(url, {
+            'position_id': str(self.position.id),
+            'cover_letter': 'This is my cover letter',
+            'experience': 'I have 5 years of experience',
+            'resume_url': 'https://example.com/resume.pdf'
+        })
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Application.objects.filter(
             applicant=self.user,
             position=self.position
         ).exists())
@@ -282,7 +317,6 @@ class OnboardingPreferencesSerializerTest(TestCase):
         data = UserOnboardingPreferencesSerializer(instance=self.prefs).data
         self.assertIn('investor_profile', data)
         self.assertEqual(data['investor_profile']['decision_speed'], 'fast')
-        self.assertIn('count', response.data)
     
     def test_search_with_filters(self):
         """Test searching with type filter"""
