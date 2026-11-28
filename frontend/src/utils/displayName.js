@@ -3,7 +3,7 @@
  *
  * AuthContext builds its user object from the profile endpoint and does not
  * carry `full_name`, so anything falling back to `username` renders the raw
- * handle — "Welcome back, ayesha.khan". This turns a handle into something
+ * handle — "Welcome back, mark.carter". This turns a handle into something
  * addressable, and returns an empty string when there is nothing usable so
  * callers can drop the name rather than greeting a blank.
  */
@@ -13,7 +13,7 @@ function titleCase(word) {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
-/** Full display name, e.g. "Ayesha Khan" from "ayesha.khan". */
+/** Full display name, e.g. "Mark Carter" from "mark.carter". */
 export function displayName(user) {
   const full = (user?.full_name || "").trim();
   if (full) return full;

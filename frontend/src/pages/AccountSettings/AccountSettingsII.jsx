@@ -975,7 +975,7 @@ const App = () => {
                 <Collection
                   title="References"
                   note="People who can vouch for your work."
-                  titlePlaceholder="Dr. Ahmed, NUST"
+                  titlePlaceholder="Prof. Mark Ellis, MIT"
                   descPlaceholder="Supervised my final year project"
                   draft={newReference}
                   onDraftChange={(field, value) =>

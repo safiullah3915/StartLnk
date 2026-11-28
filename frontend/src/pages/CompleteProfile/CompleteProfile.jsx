@@ -267,7 +267,7 @@ function CompleteProfile() {
         <form id="cp-step-1" onSubmit={handleContinue} className={styles.fields}>
           <Input
             label="Full name"
-            placeholder="e.g. Ayesha Khan"
+            placeholder="e.g. Mark Carter"
             value={fullName}
             onChange={(e) => {
               setFullName(e.target.value);
@@ -280,7 +280,7 @@ function CompleteProfile() {
 
           <Input
             label="Username"
-            placeholder="ayesha.khan"
+            placeholder="mark.carter"
             value={name}
             onChange={(e) => {
               setName(e.target.value);

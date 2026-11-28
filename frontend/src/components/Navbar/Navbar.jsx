@@ -452,7 +452,7 @@ const Navbar = ({ transparentAtTop = false }) => {
 
   const navLinks = buildLinks();
   const homePath = isAuthenticated ? "/dashboard" : "/";
-  // Falls back to a humanised handle rather than printing "ayesha.khan".
+  // Falls back to a humanised handle rather than printing "mark.carter".
   const displayName = displayNameOf(user) || "Account";
 
   const handleSignOut = async () => {
