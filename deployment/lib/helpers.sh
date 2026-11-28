@@ -28,7 +28,18 @@ atomically_symlink() {
         return 0
     fi
 
-    ln -sfn "${target}" "${link_name}"
+    # `ln -sfn` alone unlinks then recreates, leaving a moment with no link at
+    # all (requests to /current would 404). Building the new link beside the
+    # old one and renaming it over is a single atomic rename(2).
+    local tmp_link="${link_name}.tmp.$$"
+    ln -sfn "${target}" "${tmp_link}"
+    mv -Tf "${tmp_link}" "${link_name}"
+}
+
+# Function: version_at_least
+# Purpose: Succeeds if version $1 >= version $2 (dotted numeric, e.g. 20.19.0)
+version_at_least() {
+    [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" == "$2" ]]
 }
 
 # Function: render_template
@@ -54,30 +65,43 @@ render_template() {
     local content
     content=$(<"${template_file}")
 
-    # Replace known Mustache placeholders using sed or bash expansion
-    # We substitute all defined environment variables into {{VAR}}
-    local sed_script=""
-    
-    # Commonly substituted variables
+    # Substitute every known {{VAR}} placeholder.
     local vars=(
-        "APP_NAME" "DOMAIN" "SERVER_IP" "DEPLOY_USER" "DEPLOY_GROUP"
-        "DEPLOY_ROOT" "VENV_PATH" "WORKING_DIRECTORY" "FRONTEND_DIST_DIR"
+        "APP_NAME" "DOMAIN" "SERVER_IP" "SITE_HOST" "SERVER_NAMES"
+        "NGINX_LISTEN_HTTP2" "NGINX_HTTP2_DIRECTIVE" "DEPLOY_USER" "DEPLOY_GROUP"
+        "DEPLOY_ROOT" "SHARED_DIR" "WORKING_DIRECTORY" "FRONTEND_DIST_DIR"
         "STATIC_ROOT" "MEDIA_ROOT" "SOCKET_PATH" "SSL_CERT_PATH" "SSL_KEY_PATH"
         "GUNICORN_WORKERS" "GUNICORN_TIMEOUT" "WSGI_MODULE" "DJANGO_SETTINGS_MODULE" "SECRET_KEY"
-        "DEBUG" "ALLOWED_HOSTS" "DB_ENGINE" "DB_NAME" "DB_USER" "DB_PASSWORD"
+        "DEBUG" "ALLOWED_HOSTS" "CSRF_TRUSTED_ORIGINS" "DJANGO_LOG_FILE"
+        "DB_ENGINE" "DB_NAME" "DB_USER" "DB_PASSWORD"
         "DB_HOST" "DB_PORT" "GOOGLE_CLIENT_ID" "JWT_SECRET_KEY" "JWT_COOKIE_SECURE"
-        "CORS_ALLOWED_ORIGINS" "EMAIL_BACKEND" "EMAIL_HOST" "EMAIL_PORT"
+        "EMAIL_BACKEND" "EMAIL_HOST" "EMAIL_PORT"
         "EMAIL_USE_TLS" "EMAIL_HOST_USER" "EMAIL_HOST_PASSWORD" "REDIS_URL"
     )
 
+    # Empty values are substituted too, so a blank optional setting renders as
+    # blank rather than leaving a literal "{{VAR}}" in a live config file.
+    # Pattern and replacement are both quoted, which makes bash treat them as
+    # literal strings: values containing / & \ or other special characters
+    # (common in passwords) are written exactly as given.
+    local var val
     for var in "${vars[@]}"; do
-        if [[ -n "${!var:-}" ]]; then
-            # Escape slashes for sed replacement
-            local val="${!var}"
-            val=$(echo "${val}" | sed 's/[\/&]/\\&/g')
-            content=$(echo "${content}" | sed "s/{{${var}}}/${val}/g")
-        fi
+        val="${!var:-}"
+        content="${content//"{{${var}}}"/"${val}"}"
     done
+
+    # Any placeholder still present has no variable behind it. Writing it out
+    # would ship a broken config, so stop here instead.
+    local leftover
+    leftover=$(grep -oE '\{\{[A-Za-z0-9_]+\}\}' <<<"${content}" | sort -u | tr '\n' ' ' || true)
+    if [[ -n "${leftover}" ]]; then
+        if declare -f log_error >/dev/null; then
+            log_error "Unresolved placeholders in ${template_file}: ${leftover}"
+        else
+            echo "[ERROR] Unresolved placeholders in ${template_file}: ${leftover}" >&2
+        fi
+        return 1
+    fi
 
     # Ensure parent directory exists
     local parent_dir
@@ -85,7 +109,7 @@ render_template() {
     mkdir -p "${parent_dir}"
 
     # Write output file
-    echo "${content}" > "${output_file}"
+    printf '%s\n' "${content}" > "${output_file}"
 }
 
 # Function: show_help_banner

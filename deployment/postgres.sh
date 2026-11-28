@@ -55,7 +55,7 @@ check_root
 
 # Ensure PostgreSQL service is active
 log_info "Verifying PostgreSQL system service status..."
-pkg_ensure "postgresql" "postgresql-contrib"
+pkg_ensure "postgresql"   # contrib modules ship inside it; postgresql-contrib is gone on 26.04
 
 if ! service_is_active "postgresql"; then
     log_info "Starting PostgreSQL service..."

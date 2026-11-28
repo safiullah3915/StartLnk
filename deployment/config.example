@@ -6,14 +6,36 @@
 #  All other environment and configuration files (backend/.env,
 #  frontend/.env.production, Nginx site config, systemd units)
 #  are automatically generated from this file during deployment.
+#
+#  This file is read by bash (`source`). Wrap any value containing
+#  spaces or shell characters ($ & | ; < > ` " \ !) in SINGLE quotes:
+#      DB_PASSWORD='p@ss&w0rd|$ecret'
+#  Avoid backslashes and quote characters inside secrets: systemd's
+#  EnvironmentFile parser gives them special meaning.
 # ══════════════════════════════════════════════════════════════════
 
 # ── Server Identity ──────────────────────────────────────────────
 APP_NAME=startlnk
-DOMAIN=startlnk.xyz
-SERVER_IP=64.227.180.47
+# Public IP of the server. On EC2 allocate an Elastic IP and use it
+# here: the auto-assigned public IP changes on every stop/start, which
+# would break the config and the IP certificate.
+SERVER_IP=203.0.113.10
+# Leave DOMAIN empty to serve the site on SERVER_IP only ("IP-only
+# mode"). Once you own a domain and its DNS points at SERVER_IP, set
+# it (e.g. DOMAIN=startlnk.xyz), run deploy.sh, then ssl.sh again.
+DOMAIN=
+
+# Django host/origin settings. Leave unset to derive them:
+#   IP-only : ALLOWED_HOSTS = SERVER_IP,localhost,127.0.0.1
+#             CSRF_TRUSTED_ORIGINS = https://SERVER_IP
+#   Domain  : ALLOWED_HOSTS = DOMAIN,www.DOMAIN,SERVER_IP,localhost,127.0.0.1
+#             CSRF_TRUSTED_ORIGINS = https://DOMAIN,https://www.DOMAIN,https://SERVER_IP
+# ALLOWED_HOSTS=
+# CSRF_TRUSTED_ORIGINS=
 
 # ── System User ──────────────────────────────────────────────────
+# Account Gunicorn runs as; install.sh creates it if missing. This is
+# separate from the EC2 login user ("ubuntu"), which you SSH in as.
 DEPLOY_USER=safi
 DEPLOY_GROUP=www-data
 
@@ -26,8 +48,13 @@ GIT_REPO=https://github.com/safiullah3915/StartLnk.git
 GIT_BRANCH=main
 
 # ── Django Application Secrets ───────────────────────────────────
+# Generate with:
+#   python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+# deploy.sh refuses to run while this still starts with "change-this".
 SECRET_KEY=change-this-to-a-secure-random-string-in-production
 DEBUG=False
+# Not used by the current auth flow (sessions + cached token); kept so
+# the legacy JWT module has a real secret if it is ever re-enabled.
 JWT_SECRET_KEY=change-this-to-a-secure-jwt-secret-in-production
 JWT_COOKIE_SECURE=True
 
@@ -40,6 +67,10 @@ DB_HOST=localhost
 DB_PORT=5432
 
 # ── Google OAuth ─────────────────────────────────────────────────
+# Google only accepts domain names (not raw IPs) as authorised
+# JavaScript origins, so "Sign in with Google" works once DOMAIN is set
+# and https://DOMAIN is added to this client in Google Cloud Console.
+# Email/password sign-in works in IP-only mode.
 GOOGLE_CLIENT_ID=107351568402-etjf2vg4auc5iguelv5i7ghpfg4fkep2.apps.googleusercontent.com
 
 # ── Email / SMTP Settings ────────────────────────────────────────
@@ -47,14 +78,22 @@ EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
 EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USE_TLS=True
+# Gmail needs an App Password (Google Account → Security → 2-Step
+# Verification → App passwords), not your normal password. Port 587
+# is open on EC2; only port 25 is throttled by AWS.
 EMAIL_HOST_USER=your-email@gmail.com
 EMAIL_HOST_PASSWORD=your-email-app-password
 
-# ── Redis Cache ──────────────────────────────────────────────────
+# ── Redis Cache (REQUIRED) ───────────────────────────────────────
+# Login tokens and online presence live in this cache. All Gunicorn
+# workers must share it, so deploy.sh stops if Redis is unreachable.
 REDIS_URL=redis://127.0.0.1:6379/0
 
 # ── Gunicorn WSGI Server ─────────────────────────────────────────
-GUNICORN_WORKERS=3            # Set explicit integer (e.g. 3) or "auto" (auto-calculates 2 * CPU_CORES + 1)
+# Each worker holds a full copy of Django in memory (~80–120 MB).
+# 2 suits a 1 GiB t3.micro; raise to 3–4 on 2 GiB+. "auto" means
+# 2 × CPU cores + 1, which is too many for a t3.micro (5 workers).
+GUNICORN_WORKERS=2
 GUNICORN_TIMEOUT=60
 
 # ── Backup Settings ──────────────────────────────────────────────
@@ -62,7 +101,9 @@ BACKUP_DIR=/home/${DEPLOY_USER}/backups
 BACKUP_RETENTION_DAYS=30
 
 # ── SSL Certificate ──────────────────────────────────────────────
-ADMIN_EMAIL=admin@startlnk.xyz
+# Let's Encrypt registration/expiry e-mail, used by deployment/ssl.sh.
+# Use a real inbox you read.
+ADMIN_EMAIL=you@example.com
 
 # ── Release Retention ────────────────────────────────────────────
 KEEP_RELEASES=5               # Number of historical releases to keep in DEPLOY_ROOT/releases/

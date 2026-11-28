@@ -90,16 +90,70 @@ load_and_validate_config() {
     RELEASE_TIMESTAMP="$(generate_timestamp)"
     RELEASE_DIR="${RELEASES_DIR}/${RELEASE_TIMESTAMP}"
 
-    # Global runtime variables exported for template rendering
+    # Build-time path: the venv is created inside the new release.
     export VENV_PATH="${RELEASE_DIR}/backend/venv"
-    export WORKING_DIRECTORY="${RELEASE_DIR}/backend"
-    export FRONTEND_DIST_DIR="${RELEASE_DIR}/frontend/dist"
-    export STATIC_ROOT="${RELEASE_DIR}/backend/staticfiles"
+
+    # Runtime paths rendered into systemd and Nginx go through the `current`
+    # symlink, never a specific release. That way:
+    #   - a deploy that fails halfway never leaves a live config pointing at a
+    #     half-built release (Nginx also reloads on its own, e.g. logrotate);
+    #   - rollback.sh only has to move the symlink and restart.
+    export WORKING_DIRECTORY="${CURRENT_SYM_DIR}/backend"
+    export FRONTEND_DIST_DIR="${CURRENT_SYM_DIR}/frontend/dist"
+    export STATIC_ROOT="${CURRENT_SYM_DIR}/backend/staticfiles"
     export MEDIA_ROOT="${SHARED_DIR}/media"
     export WSGI_MODULE="${WSGI_MODULE:-startup_platform.wsgi:application}"
     export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-startup_platform.settings}"
-    export SSL_CERT_PATH="${SSL_CERT_PATH:-/etc/letsencrypt/live/${DOMAIN}/fullchain.pem}"
-    export SSL_KEY_PATH="${SSL_KEY_PATH:-/etc/letsencrypt/live/${DOMAIN}/privkey.pem}"
+    export SHARED_DIR
+
+    # TLS: use the Let's Encrypt certificate once deployment/ssl.sh has issued
+    # it, otherwise a self-signed placeholder. The placeholder deliberately
+    # lives OUTSIDE /etc/letsencrypt: a hand-made directory under
+    # /etc/letsencrypt/live/ makes certbot refuse that name and issue the real
+    # certificate under "<domain>-0001" instead.
+    local le_cert="/etc/letsencrypt/live/${SITE_HOST}/fullchain.pem"
+    local le_key="/etc/letsencrypt/live/${SITE_HOST}/privkey.pem"
+    if [[ -z "${SSL_CERT_PATH:-}" ]]; then
+        if [[ -f "${le_cert}" && -f "${le_key}" ]]; then
+            SSL_CERT_PATH="${le_cert}"
+            SSL_KEY_PATH="${le_key}"
+        else
+            SSL_CERT_PATH="/etc/ssl/${APP_NAME}/selfsigned.crt"
+            SSL_KEY_PATH="/etc/ssl/${APP_NAME}/selfsigned.key"
+        fi
+    fi
+    export SSL_CERT_PATH SSL_KEY_PATH
+
+    # HTTP/2 directive syntax: Nginx 1.25.1+ (Ubuntu 26.04 ships 1.28) uses a
+    # standalone `http2 on;` and deprecates `listen ... http2`; 1.24 (Ubuntu
+    # 24.04) only understands the listen flag.
+    local nginx_ver
+    nginx_ver="$(nginx -v 2>&1 | sed -n 's|.*nginx/\([0-9.]*\).*|\1|p')"
+    if [[ -n "${nginx_ver}" ]] && version_at_least "${nginx_ver}" "1.25.1"; then
+        NGINX_LISTEN_HTTP2=""
+        NGINX_HTTP2_DIRECTIVE="http2 on;"
+    else
+        NGINX_LISTEN_HTTP2=" http2"
+        NGINX_HTTP2_DIRECTIVE=""
+    fi
+    export NGINX_LISTEN_HTTP2 NGINX_HTTP2_DIRECTIVE
+}
+
+# Gives "others" execute (traverse-only, not list) permission on every
+# directory above DEPLOY_ROOT. Ubuntu 22.04+ creates home directories as 0750,
+# which stops Nginx (www-data) reaching frontend/dist and static files under
+# /home/<user>/... and turns every asset into a 403.
+ensure_path_traversable() {
+    local dir
+    dir="$(dirname "${DEPLOY_ROOT}")"
+    while [[ "${dir}" != "/" && -n "${dir}" ]]; do
+        if is_dry_run; then
+            echo -e "\033[0;33m[DRY-RUN]\033[0m chmod o+x ${dir}"
+        else
+            chmod o+x "${dir}"
+        fi
+        dir="$(dirname "${dir}")"
+    done
 }
 
 # ── Stage 1: Prepare Release Directories & Source Copy ───────────────────────
@@ -114,6 +168,17 @@ prepare_release() {
     ensure_directory "${SHARED_DIR}/media" "${DEPLOY_USER}" "${DEPLOY_GROUP}" "0775"
     ensure_directory "${SHARED_DIR}/logs" "${DEPLOY_USER}" "${DEPLOY_GROUP}" "0775"
     ensure_directory "${SHARED_DIR}/backups" "${DEPLOY_USER}" "${DEPLOY_USER}" "0700"
+    ensure_path_traversable
+
+    # Pre-create Django's log file owned by the service user. This script runs
+    # as root, so if `manage.py migrate` below created it first it would be
+    # root-owned, and Gunicorn (running as DEPLOY_USER) would then fail at
+    # startup trying to open it.
+    if ! is_dry_run; then
+        touch "${DJANGO_LOG_FILE}"
+        chown "${DEPLOY_USER}:${DEPLOY_GROUP}" "${DJANGO_LOG_FILE}"
+        chmod 0664 "${DJANGO_LOG_FILE}"
+    fi
 
     log_info "Copying backend application source code..."
     mkdir -p "${RELEASE_DIR}/backend"
@@ -155,21 +220,32 @@ generate_configuration() {
     render_template "${PROJECT_ROOT}/deployment/templates/gunicorn.service.template" "/etc/systemd/system/${APP_NAME}.service"
 
     log_info "Rendering Nginx site configuration template..."
-    # Ensure SSL certificate files exist (generate temporary self-signed cert if missing)
+    # Self-signed placeholder until deployment/ssl.sh issues a real certificate
     if [[ ! -f "${SSL_CERT_PATH}" || ! -f "${SSL_KEY_PATH}" ]]; then
-        log_info "SSL certificate for ${DOMAIN} not found at ${SSL_CERT_PATH}."
-        log_info "Generating temporary self-signed SSL certificate for initial Nginx setup..."
-        mkdir -p "$(dirname "${SSL_CERT_PATH}")"
+        log_info "No certificate at ${SSL_CERT_PATH} yet."
+        log_info "Generating temporary self-signed certificate so Nginx can start..."
+        mkdir -p "$(dirname "${SSL_CERT_PATH}")" "$(dirname "${SSL_KEY_PATH}")"
         openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
             -keyout "${SSL_KEY_PATH}" \
             -out "${SSL_CERT_PATH}" \
-            -subj "/CN=${DOMAIN}" >/dev/null 2>&1 || true
-        log_success "Temporary SSL certificate created. Run 'certbot --nginx' to issue real Let's Encrypt certificates."
+            -subj "/CN=${SITE_HOST}" >/dev/null 2>&1
+        chmod 0600 "${SSL_KEY_PATH}"
+        log_success "Temporary certificate created. Run 'sudo bash deployment/ssl.sh' once DNS points here."
     fi
+
+    # Webroot for Let's Encrypt HTTP-01 challenges (see nginx template)
+    mkdir -p /var/www/html/.well-known/acme-challenge
 
     render_template "${PROJECT_ROOT}/deployment/templates/nginx.conf.template" "/etc/nginx/sites-available/${APP_NAME}"
     if [[ ! -L "/etc/nginx/sites-enabled/${APP_NAME}" ]]; then
         ln -sf "/etc/nginx/sites-available/${APP_NAME}" "/etc/nginx/sites-enabled/${APP_NAME}"
+    fi
+
+    # Ubuntu's stock "default" site claims port 80 as default_server and
+    # would answer requests by IP with the "Welcome to nginx" page.
+    if [[ -L /etc/nginx/sites-enabled/default ]]; then
+        log_info "Disabling Ubuntu's stock Nginx 'default' site..."
+        rm -f /etc/nginx/sites-enabled/default
     fi
 
     log_info "Rendering logrotate configuration..."
@@ -183,6 +259,17 @@ generate_configuration() {
 # ── Stage 3: Prepare Backend Environment ──────────────────────────────────────
 prepare_backend() {
     log_header "Stage 3/11: Preparing Python Virtual Environment & Dependencies"
+
+    # Django 6 requires Python 3.12+. Ubuntu 22.04 ships 3.10, which would
+    # only fail later, halfway through `pip install`.
+    local py_ver
+    py_ver="$(python3 -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])')"
+    if ! version_at_least "${py_ver}" "3.12.0"; then
+        log_error "Python ${py_ver} found; Django 6 needs Python 3.12 or newer (use Ubuntu 24.04)."
+        exit 1
+    fi
+    log_info "Python ${py_ver} OK."
+
     log_info "Creating isolated Python virtual environment at ${VENV_PATH}..."
     python3 -m venv "${VENV_PATH}"
 
@@ -198,22 +285,37 @@ prepare_backend() {
 # ── Stage 4: Prepare Frontend SPA Build ──────────────────────────────────────
 prepare_frontend() {
     log_header "Stage 4/11: Preparing Node Dependencies & Building React SPA"
+
+    # Vite 7 requires Node 20.19+ (Ubuntu's apt nodejs is 18.x).
+    local node_ver
+    node_ver="$(node -v 2>/dev/null | sed 's/^v//')"
+    if [[ -z "${node_ver}" ]] || ! version_at_least "${node_ver}" "20.19.0"; then
+        log_error "Node ${node_ver:-not installed} found; the frontend build needs Node 20.19+."
+        log_error "Run 'sudo bash deployment/install.sh' to install Node 22 LTS."
+        exit 1
+    fi
+    log_info "Node ${node_ver} OK."
+
     (
         cd "${RELEASE_DIR}/frontend"
 
-        if [[ -f "package-lock.json" ]]; then
-            log_info "package-lock.json detected. Executing deterministic 'npm ci'..."
-            npm ci --no-audit --no-fund -q
-        else
-            log_warn "package-lock.json not found in frontend! Falling back to 'npm install'."
-            log_warn "For deterministic production builds, commit package-lock.json into Git."
-            npm install --no-audit --no-fund -q
+        # The lockfile is tracked in Git; refusing to build without it keeps
+        # production on exactly the dependency versions that were tested.
+        if [[ ! -f "package-lock.json" ]]; then
+            log_error "frontend/package-lock.json is missing — commit it and redeploy."
+            exit 1
         fi
+        log_info "Installing exact dependency versions with 'npm ci'..."
+        npm ci --no-audit --no-fund -q
 
         log_info "Building production SPA bundle via Vite..."
         npm run build
+
+        # node_modules is only needed for the build. Keeping it would add a
+        # few hundred MB to every retained release on a small EBS volume.
+        rm -rf node_modules
     )
-    log_success "Stage 4 Complete: Frontend SPA bundle compiled at ${FRONTEND_DIST_DIR}."
+    log_success "Stage 4 Complete: Frontend SPA bundle compiled at ${RELEASE_DIR}/frontend/dist."
 }
 
 # ── Stage 5: Database Migrations & Static Asset Collection ──────────────────
@@ -261,7 +363,7 @@ generate_release_metadata() {
   "deployment_user": "${DEPLOY_USER}",
   "deployment_date": "$(generate_timestamp)",
   "app_name": "${APP_NAME}",
-  "domain": "${DOMAIN}"
+  "site": "${SITE_HOST}"
 }
 EOF
 
@@ -270,7 +372,7 @@ EOF
 DEPLOY_TIMESTAMP=${RELEASE_TIMESTAMP}
 FRAMEWORK_VERSION=${FRAMEWORK_VERSION}
 DEPLOY_USER=${DEPLOY_USER}
-DOMAIN=${DOMAIN}
+SITE_HOST=${SITE_HOST}
 GIT_COMMIT=${git_commit}
 EOF
 
@@ -303,23 +405,24 @@ verify_pre_cutover() {
     fi
     log_success "  ✓ PostgreSQL database connection verified."
 
-    # 4. Verify Redis Connection (if REDIS_URL configured)
-    if [[ -n "${REDIS_URL:-}" ]]; then
-        log_info "Testing Redis connectivity..."
-        if ! "${VENV_PATH}/bin/python" -c "
-import sys, redis
+    # 4. Verify Redis Connection (required — see validate_config)
+    # Not a warning: with REDIS_URL set but Redis unreachable, django-redis
+    # swallows the errors, every cached login token "misses", and users are
+    # bounced to the login page. Better to stop before the cutover.
+    log_info "Testing Redis connectivity..."
+    # REDIS_URL is passed through the environment, not pasted into the Python
+    # source, so a password containing quotes cannot break the check.
+    if ! REDIS_URL="${REDIS_URL}" "${VENV_PATH}/bin/python" -c "
+import os, sys, redis
 try:
-    r = redis.from_url('${REDIS_URL}', socket_timeout=3)
-    r.ping()
-    sys.exit(0)
+    redis.from_url(os.environ['REDIS_URL'], socket_timeout=3).ping()
 except Exception:
     sys.exit(1)
 " >/dev/null 2>&1; then
-            log_warn "  ! Redis ping check failed. Backend will fall back to local cache."
-        else
-            log_success "  ✓ Redis ping check successful."
-        fi
+        log_error "Pre-cutover failure: cannot reach Redis at REDIS_URL (is redis-server running?)."
+        return 1
     fi
+    log_success "  ✓ Redis ping check successful."
 
     # 5. Verify Nginx Configuration Syntax
     log_info "Testing Nginx site configuration syntax..."
@@ -390,12 +493,64 @@ verify_release() {
         failures=$((failures + 1))
     fi
 
+    # A running service is not proof the app works: a bad ALLOWED_HOSTS or a
+    # settings error still starts Gunicorn but answers 400/500. Make a real
+    # request through the socket (Host: localhost is in ALLOWED_HOSTS).
+    if ! is_dry_run; then
+        local http_code="000" attempt
+        for attempt in 1 2 3 4 5; do
+            http_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+                --unix-socket "${SOCKET_PATH}" http://localhost/ || true)"
+            [[ "${http_code}" == "200" ]] && break
+            sleep 2
+        done
+        if [[ "${http_code}" == "200" ]]; then
+            log_success "  ✓ Django answered HTTP 200 through the socket"
+        else
+            log_error "  ✗ Django answered HTTP ${http_code} (expected 200) — check: journalctl -u ${APP_NAME}.service"
+            failures=$((failures + 1))
+        fi
+    fi
+
     if [[ ${failures} -gt 0 ]]; then
         log_error "Post-cutover verification failed with ${failures} error(s)."
         return 1
     fi
 
     log_success "Stage 10 Complete: Post-cutover verification PASSED."
+}
+
+# ── Stage 11a: Prune Old Releases ────────────────────────────────────────────
+# Each release carries its own Python venv, so unpruned releases fill a small
+# EBS volume within a few dozen deploys. Keeps the newest KEEP_RELEASES
+# (default 5) and never touches the one `current` points at.
+cleanup_old_releases() {
+    local keep="${KEEP_RELEASES:-5}"
+    if [[ ! "${keep}" =~ ^[0-9]+$ || "${keep}" -lt 2 ]]; then
+        keep=2   # always leave at least one release to roll back to
+    fi
+
+    local active
+    active="$(readlink -f "${CURRENT_SYM_DIR}" 2>/dev/null || true)"
+
+    # Release directory names are timestamps, so a reverse name sort is
+    # newest-first.
+    local releases=()
+    mapfile -t releases < <(find "${RELEASES_DIR}" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r)
+
+    local i
+    for (( i = keep; i < ${#releases[@]}; i++ )); do
+        local old="${RELEASES_DIR}/${releases[$i]}"
+        if [[ "$(readlink -f "${old}")" == "${active}" ]]; then
+            continue
+        fi
+        log_info "Removing old release ${releases[$i]}"
+        if is_dry_run; then
+            echo -e "\033[0;33m[DRY-RUN]\033[0m rm -rf ${old}"
+        else
+            rm -rf "${old}"
+        fi
+    done
 }
 
 # ── Stage 11: Deployment Summary Report ──────────────────────────────────────
@@ -405,11 +560,11 @@ deployment_summary() {
     log_info "Active Release    : ${RELEASE_TIMESTAMP}"
     log_info "Release Path      : ${RELEASE_DIR}"
     log_info "Active Symlink    : ${CURRENT_SYM_DIR}"
-    log_info "Target Domain     : https://${DOMAIN}"
+    log_info "Site URL          : https://${SITE_HOST}"
     log_info "Metadata File     : ${RELEASE_DIR}/release.json"
     log_info "Log File Location : ${LOG_FILE}"
     echo ""
-    log_success "Deployment completed successfully! Live site updated with ZERO downtime."
+    log_success "Deployment completed successfully."
 }
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -428,6 +583,7 @@ main() {
     activate_release
     restart_services
     verify_release
+    cleanup_old_releases
     deployment_summary
 }
 

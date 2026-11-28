@@ -1,19 +1,47 @@
 # ══════════════════════════════════════════════════════════════════════════════
 #  StartLnk — Production Nginx Site Configuration Template
 # ══════════════════════════════════════════════════════════════════════════════
-#  Generated automatically by generate-config.sh from deployment/config.
-#  Serves HTTP (Port 80) and HTTPS (Port 443) for both IP-based testing and domains.
+#  Rendered by deployment/deploy.sh to /etc/nginx/sites-available/{{APP_NAME}}.
+#  DO NOT EDIT THE RENDERED FILE — it is overwritten on every deploy.
+#
+#  Routing mirrors nginx/startlnk.conf (the hand-maintained config that ran
+#  production). Django serves a few endpoints at the site root rather than
+#  under /api/, so each needs its own location block below or it would fall
+#  through to the SPA and return index.html.
 # ══════════════════════════════════════════════════════════════════════════════
 
-server {
-    listen 80 default_server;
-    listen [::]:80 default_server;
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
-    server_name {{DOMAIN}} www.{{DOMAIN}} {{SERVER_IP}};
+upstream {{APP_NAME}}_backend {
+    server unix:{{SOCKET_PATH}} fail_timeout=0;
+}
 
-    # ── SSL Certificates (Self-signed fallback or Let's Encrypt) ──────────────
-    ssl_certificate {{SSL_CERT_PATH}};
+# ── Port 80: ACME challenges, everything else redirected to HTTPS ─────────────
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{SERVER_NAMES}};
+
+    # Let's Encrypt HTTP-01 challenge (used by deployment/ssl.sh)
+    location /.well-known/acme-challenge/ {
+        root /var/www/html;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ── Port 443: the application ─────────────────────────────────────────────────
+server {
+    # HTTP/2 syntax depends on the Nginx version (deploy.sh detects it):
+    # 1.25.1+ uses a separate `http2 on;` and warns about `listen ... http2`.
+    listen 443 ssl{{NGINX_LISTEN_HTTP2}};
+    listen [::]:443 ssl{{NGINX_LISTEN_HTTP2}};
+    {{NGINX_HTTP2_DIRECTIVE}}
+    server_name {{SERVER_NAMES}};
+
+    # Let's Encrypt once deployment/ssl.sh has run, a self-signed
+    # placeholder before that (deploy.sh chooses which).
+    ssl_certificate     {{SSL_CERT_PATH}};
     ssl_certificate_key {{SSL_KEY_PATH}};
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_ciphers HIGH:!aNULL:!MD5;
@@ -21,103 +49,136 @@ server {
     ssl_session_cache shared:SSL:10m;
     ssl_session_timeout 1d;
 
-    # Certbot webroot challenge directory
-    location /.well-known/acme-challenge/ {
-        root /var/www/html;
-    }
-
-    # ── Security Headers ──────────────────────────────────────────────────────
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-XSS-Protection "1; mode=block" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-
-    # ── Upload Limit & Timeouts ───────────────────────────────────────────────
-    client_max_body_size 20M;
-    client_body_buffer_size 128k;
-
-    # ── Gzip Compression ──────────────────────────────────────────────────────
-    gzip on;
-    gzip_disable "msie6";
-    gzip_vary on;
-    gzip_proxied any;
-    gzip_comp_level 6;
-    gzip_buffers 16 8k;
-    gzip_http_version 1.1;
-    gzip_types
-        text/plain
-        text/css
-        application/json
-        application/javascript
-        text/xml
-        application/xml
-        application/xml+rss
-        text/javascript
-        image/svg+xml;
-
-    # ── Log Files ─────────────────────────────────────────────────────────────
     access_log /var/log/nginx/{{APP_NAME}}_access.log;
     error_log  /var/log/nginx/{{APP_NAME}}_error.log warn;
 
-    # ── Frontend SPA (React / Vite output) ────────────────────────────────────
+    # ── Security headers ──────────────────────────────────────────────────────
+    # Nginx drops server-level add_header in any location that sets its own,
+    # so the SPA location below uses `expires` (not add_header) for caching to
+    # keep these on every HTML response.
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options        "DENY" always;
+    add_header X-XSS-Protection       "1; mode=block" always;
+    add_header Referrer-Policy        "strict-origin-when-cross-origin" always;
+
+    client_max_body_size 20M;
+    client_body_buffer_size 128k;
+
+    # ── Gzip ──────────────────────────────────────────────────────────────────
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 6;
+    gzip_min_length 1000;
+    gzip_types
+        text/plain text/css text/javascript text/xml
+        application/javascript application/json application/xml
+        application/manifest+json image/svg+xml font/woff2;
+
+    # ── Proxy defaults (inherited by every proxy_pass location) ──────────────
+    # X-Real-IP and X-Forwarded-Proto are overwritten here on every request;
+    # Django trusts them only because of that (BEHIND_PROXY in settings.py).
+    proxy_set_header Host              $http_host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_redirect off;
+    proxy_connect_timeout 60s;
+    proxy_send_timeout    120s;
+    proxy_read_timeout    120s;
+
+    # ── Frontend SPA (React / Vite build, via the `current` symlink) ─────────
     root {{FRONTEND_DIST_DIR}};
     index index.html;
 
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    # Static assets cache control (Vite hashed assets)
+    # Vite content-hashed assets — safe to cache for a year
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        access_log off;
+        try_files $uri =404;
     }
 
-    # ── Django API & Auth Proxies ──────────────────────────────────────────────
-    location /api/ {
-        proxy_pass http://unix:{{SOCKET_PATH}};
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 60s;
-        proxy_connect_timeout 60s;
+    location = /robots.txt {
+        try_files $uri =404;
+        expires 1d;
+        access_log off;
     }
 
-    location /auth/ {
-        proxy_pass http://unix:{{SOCKET_PATH}};
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_read_timeout 60s;
-        proxy_connect_timeout 60s;
+    location = /favicon.ico {
+        try_files $uri =404;
+        expires 30d;
+        access_log off;
     }
 
-    # ── Django Static & Media Files ───────────────────────────────────────────
+    # ── Django static & user-uploaded media ──────────────────────────────────
     location /static/ {
         alias {{STATIC_ROOT}}/;
         expires 30d;
-        add_header Cache-Control "public, no-transform";
+        access_log off;
     }
 
     location /media/ {
         alias {{MEDIA_ROOT}}/;
-        expires 30d;
-        add_header Cache-Control "public, no-transform";
-    }
-
-    # SEO verification files
-    location = /robots.txt {
-        log_not_found off;
+        expires 7d;
         access_log off;
+        # Never let an uploaded script be served as something executable
+        location ~* \.(php|py|pl|sh|cgi|exe)$ { return 403; }
     }
 
+    # ── Django: API, auth, admin ─────────────────────────────────────────────
+    location /api/ {
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    location /auth/ {
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    location /admin/ {
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    # ── Django: root-level endpoints ─────────────────────────────────────────
+    # /signup is both a React page (GET, e.g. on refresh) and the signup API
+    # (POST from the form).
+    location = /signup {
+        if ($request_method = GET) {
+            rewrite ^ /index.html last;
+        }
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    # Username / email availability checks used by the signup form
+    location = /check-email {
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    location = /check-username {
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    # Backend account-by-token endpoint. The bare /account path is the React
+    # account settings page and must keep going to the SPA.
+    location ~ ^/account/.+ {
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    # Sitemaps are generated by Django
     location = /sitemap.xml {
-        proxy_pass http://unix:{{SOCKET_PATH}};
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    location ~ ^/sitemap-.+\.xml$ {
+        proxy_pass http://{{APP_NAME}}_backend;
+    }
+
+    # ── SPA catch-all — React Router handles every other path ────────────────
+    location / {
+        try_files $uri $uri/ /index.html;
+        # index.html must never be cached, or users keep loading old bundles
+        # after a deploy. `expires -1` sends Cache-Control: no-cache without
+        # discarding the server-level security headers.
+        expires -1;
     }
 }

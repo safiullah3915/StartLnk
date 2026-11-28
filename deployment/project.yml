@@ -8,24 +8,25 @@ project:
 
 requirements:
   ubuntu:
-    supported: ["24.04", "22.04"]
-    recommended: "24.04"
+    supported: ["24.04", "26.04"] # 22.04 ships Python 3.10 — too old for Django 6
+    recommended: "26.04"          # Python 3.14, PostgreSQL 18, Redis 8, Node 22, Nginx 1.28
 
   python:
     version: "3.12"
-    minimum: "3.11"
+    minimum: "3.12"               # Django 6.0 requirement
 
   node:
-    version: "20"
-    minimum: "18"
+    version: "22"                 # Ubuntu archive on 26.04, NodeSource on 24.04
+    minimum: "20.19"              # Vite 7 requirement
 
   postgresql:
-    version: "16"
+    version: "18"                 # 26.04 default (24.04: 16)
     minimum: "14"
 
   redis:
     version: "7"
     minimum: "6"
+    required: true                # login tokens + presence live in the cache
 
   nginx:
     version: "1.24"

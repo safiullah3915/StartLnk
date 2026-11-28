@@ -26,7 +26,7 @@ check_root() {
 }
 
 # Function: check_ubuntu
-# Purpose: Verifies target OS is supported Ubuntu version (22.04 or 24.04)
+# Purpose: Verifies target OS is a supported Ubuntu LTS (24.04 or 26.04; Django 6 needs Python 3.12+)
 check_ubuntu() {
     if [[ ! -f /etc/os-release ]]; then
         if declare -f log_error >/dev/null; then
@@ -46,9 +46,9 @@ check_ubuntu() {
     fi
 
     local version_id="${VERSION_ID:-}"
-    if [[ "${version_id}" != "22.04" && "${version_id}" != "24.04" ]]; then
+    if [[ "${version_id}" != "24.04" && "${version_id}" != "26.04" ]]; then
         if declare -f log_warn >/dev/null; then
-            log_warn "Target OS version Ubuntu ${version_id} is not explicitly verified (supported: 22.04, 24.04)."
+            log_warn "Ubuntu ${version_id} is not supported (use 24.04 or 26.04; 22.04 ships Python 3.10, too old for Django 6)."
         fi
     fi
 

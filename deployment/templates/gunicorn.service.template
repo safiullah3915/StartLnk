@@ -3,14 +3,18 @@ Description={{APP_NAME}} Gunicorn Application Server Daemon
 Documentation=https://github.com/safiullah3915/StartLnk
 Requires={{APP_NAME}}.socket
 After=network.target postgresql.service redis-server.service
+Wants=postgresql.service redis-server.service
 
 [Service]
 User={{DEPLOY_USER}}
 Group={{DEPLOY_GROUP}}
+# Paths go through the `current` symlink, not a specific release directory.
+# systemd resolves it when the service starts, so `deploy.sh` and
+# `rollback.sh` only have to move the symlink and restart.
 WorkingDirectory={{WORKING_DIRECTORY}}
 EnvironmentFile={{WORKING_DIRECTORY}}/.env
 Environment="DJANGO_SETTINGS_MODULE={{DJANGO_SETTINGS_MODULE}}"
-ExecStart={{VENV_PATH}}/bin/gunicorn \
+ExecStart={{WORKING_DIRECTORY}}/venv/bin/gunicorn \
           --access-logfile - \
           --error-logfile - \
           --workers {{GUNICORN_WORKERS}} \
