@@ -82,6 +82,13 @@ media/
 *.jpeg
 *.png
 *.gif
+# ...but frontend/public/ is the site's own static assets (logo, icons),
+# served as-is from the build. The image rules above made Git skip
+# /logo.png, so the deployed navbar had no logo.
+!frontend/public/*.png
+!frontend/public/*.jpg
+!frontend/public/*.jpeg
+!frontend/public/*.gif
 
 # OS files
 .DS_Store
