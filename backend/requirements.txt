@@ -1,8 +1,9 @@
 # ══════════════════════════════════════════════════════════════════════════════
 #  StartLnk — Python Dependencies (Production-Pinned)
 # ══════════════════════════════════════════════════════════════════════════════
-#  Versions pinned to match production server (Ubuntu 24.04, Python 3.12.3)
-#  Last audited: 2026-08-01 from All-VM-Conf-Data.md
+#  Every package is pinned so each deploy builds the same environment.
+#  Verified 2026-11-28 on Ubuntu 26.04 (Python 3.14, PostgreSQL 18, Redis 8);
+#  Django 6.0 supports Python 3.12–3.14, so Ubuntu 24.04 works too.
 #
 #  To update a package:
 #    1. Test locally with the new version
@@ -15,7 +16,7 @@ Django==6.0.5
 djangorestframework==3.17.1
 django-cors-headers==4.9.0
 django-extensions==4.1
-django-jazzmin>=3.0
+django-jazzmin==3.0.5
 
 # ── Authentication & Security ────────────────────────────────────────────────
 PyJWT==2.12.1
@@ -51,4 +52,4 @@ gunicorn==26.0.0
 Faker==40.18.0
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────
-requests
+requests==2.34.2

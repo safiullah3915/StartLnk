@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
@@ -32,8 +33,6 @@ urlpatterns = [
 	path('auth/google-verify', views.GoogleVerifyView.as_view(), name='google_verify'),
 	path('signup', views.SignupView.as_view(), name='signup'),
 	path('auth/login', views.LoginView.as_view(), name='login'),
-	path('auth/test', views.auth_test, name='auth_test'),
-	path('auth/cookie-test', views.cookie_test, name='cookie_test'),
 	path('auth/refresh', views.RefreshTokenView.as_view(), name='refresh_token'),
 	path('auth/forget-password', views.forget_password, name='forget_password'),
 	path('auth/send-verification-code', views.SendVerificationCodeView.as_view(), name='send_verification_code'),
@@ -150,4 +149,13 @@ urlpatterns = [
 	path('api/portal/users', views.AdminUserListView.as_view(), name='admin_users'),
 	path('api/portal/users/<uuid:pk>/delete', views.AdminDeleteUserView.as_view(), name='admin_delete_user'),
 ]
+
+# Debug-only endpoints. They echo cookies and the session id back in the
+# response body, which would hand an HttpOnly session cookie to any script on
+# the page, so they must never be routable in production.
+if settings.DEBUG:
+	urlpatterns += [
+		path('auth/test', views.auth_test, name='auth_test'),
+		path('auth/cookie-test', views.cookie_test, name='cookie_test'),
+	]
 

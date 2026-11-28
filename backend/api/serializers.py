@@ -440,8 +440,6 @@ class ApplicationCreateSerializer(serializers.ModelSerializer):
 	
 	def create(self, validated_data):
 		print(f"\n🔍 ApplicationCreateSerializer.create() called")
-		print(f"🔍 Validated data: {validated_data}")
-		
 		position_id = validated_data.pop('position_id')
 		position = Position.objects.get(id=position_id)
 		validated_data['startup'] = position.startup

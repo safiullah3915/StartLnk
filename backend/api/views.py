@@ -69,9 +69,14 @@ def get_session_user(request):
 
 	Lookup priority:
 	  1. Redis/cache O(1) lookup by auth_token header  ← fast path (production)
-	  2. Fallback: Django session table scan            ← backwards compat only
-	  3. Django auth middleware                          ← cookie-based sessions
-	  4. Session data direct read                        ← last resort
+	  2. Django auth middleware                          ← cookie-based sessions
+	  3. Session data direct read                        ← last resort
+
+	There is deliberately no fallback that scans the django_session table for
+	a Bearer token missing from the cache. Such a scan decodes every session
+	row, and any unauthenticated client could trigger it by sending a random
+	Bearer token. A browser whose token has fallen out of the cache still
+	sends its session cookie, so steps 2 and 3 keep it signed in.
 	"""
 	# Never log the Authorization or Cookie header itself: under Gunicorn this
 	# goes to stdout and then to the journal, which would put live session ids
@@ -98,25 +103,7 @@ def get_session_user(request):
 				cache.delete(f"auth_token:{auth_token}")
 				print(f"❌ Stale auth_token in cache — deleted")
 
-		# Fallback: session table scan for tokens issued before Redis was active.
-		# On first match, backfills cache so subsequent requests use the fast path.
-		# This fallback can be removed once all pre-Redis sessions expire (24h).
-		print(f"⚠️ Cache miss — falling back to session table scan")
-		from django.contrib.sessions.models import Session
-		for session in Session.objects.all():
-			try:
-				session_data = session.get_decoded()
-				if session_data.get('auth_token') == auth_token and 'user_id' in session_data:
-					user_id = session_data['user_id']
-					user = User.objects.get(id=user_id, is_active=True)
-					# Backfill cache so next request skips the table scan
-					cache.set(f"auth_token:{auth_token}", str(user_id), timeout=_AUTH_TOKEN_TTL)
-					print(f"✅ Found user via session scan (backfilled cache): {user.username}")
-					return user
-			except (User.DoesNotExist, ValueError, KeyError, TypeError):
-				continue
-
-		print(f"❌ Invalid or expired auth token")
+		print(f"❌ Auth token not in cache — trying session cookie")
 
 	# ── Django auth middleware (cookie-based sessions) ─────────────────────────
 	if hasattr(request, 'user') and request.user.is_authenticated and hasattr(request.user, 'id'):
@@ -125,8 +112,6 @@ def get_session_user(request):
 
 	# ── Session data direct read (last resort) ─────────────────────────────────
 	if hasattr(request, 'session'):
-		print(f"📝 Session key: {request.session.session_key}")
-		print(f"📝 Session data: {dict(request.session)}")
 		if request.session.get('is_authenticated') and 'user_id' in request.session:
 			try:
 				user_id = request.session['user_id']
@@ -345,7 +330,7 @@ class SignupView(generics.CreateAPIView):
 		print(f"\n{'='*80}")
 		print(f"📝 SIGNUP REQUEST RECEIVED")
 		print(f"{'='*80}")
-		print(f"📊 Request data: {request.data}")
+		# Never log request.data here: it contains the plaintext password.
 		print(f"📋 Request method: {request.method}")
 		print(f"🔍 Content-Type: {request.content_type}")
 		
@@ -355,7 +340,6 @@ class SignupView(generics.CreateAPIView):
 		
 		if serializer.is_valid():
 			print(f"✅ Serializer validation passed")
-			print(f"✅ Validated data: {serializer.validated_data}")
 			try:
 				user = serializer.save()
 				
@@ -367,25 +351,22 @@ class SignupView(generics.CreateAPIView):
 				if not request.session.session_key:
 					print(f"🔑 Creating new session key")
 					request.session.create()
-				print(f"🔑 Session key: {request.session.session_key}")
-				
+
 				# Use Django's login to create session
 				from django.contrib.auth import login
 				print(f"🔑 Calling Django login() for user")
 				login(request, user, backend='api.backends.BcryptAuthBackend')
 				print(f"🔑 Django login completed. User authenticated: {request.user.is_authenticated}")
-				
+
 				# Store user ID in session for easy access
 				request.session['user_id'] = str(user.id)
 				request.session['user_email'] = user.email
 				request.session['user_role'] = user.role
 				request.session['is_authenticated'] = True
-				print(f"📝 Session data stored: {dict(request.session)}")
-				
+
 				# Force session save
 				request.session.save()
-				print(f"💾 Session saved. Final session key: {request.session.session_key}")
-				
+
 				# Create a simple auth token for the frontend to use (same as login)
 				import hashlib
 				import time
@@ -419,11 +400,11 @@ class SignupView(generics.CreateAPIView):
 					response.set_cookie(
 						key='sessionid',
 						value=request.session.session_key,
-						max_age=86400,
-						httponly=False,
-						samesite=None,
-						secure=False,
-						domain=None
+						max_age=settings.SESSION_COOKIE_AGE,
+						httponly=settings.SESSION_COOKIE_HTTPONLY,
+						samesite=settings.SESSION_COOKIE_SAMESITE,
+						secure=settings.SESSION_COOKIE_SECURE,
+						domain=settings.SESSION_COOKIE_DOMAIN,
 					)
 					print(f"🍪 Session cookie + auth token set for signup")
 				print(f"🎉 Signup with auto-login successful!")
@@ -468,10 +449,7 @@ class LoginView(generics.GenericAPIView):
 	
 	def post(self, request):
 		print("\n🔐=== LOGIN DEBUG ===")
-		print(f"Login request from: {request.META.get('REMOTE_ADDR')}")
-		print(f"Request cookies: {dict(request.COOKIES)}")
-		print(f"Session before login: {request.session.session_key}")
-		
+
 		serializer = self.get_serializer(data=request.data)
 		if serializer.is_valid():
 			email = serializer.validated_data['email']
@@ -505,25 +483,22 @@ class LoginView(generics.GenericAPIView):
 					if not request.session.session_key:
 						print(f"🔑 Creating new session key")
 						request.session.create()
-					print(f"🔑 Session key: {request.session.session_key}")
-					
+
 					# Use Django's login to create session
 					from django.contrib.auth import login
 					print(f"🔑 Calling Django login() for user")
 					login(request, user, backend='api.backends.BcryptAuthBackend')
 					print(f"🔑 Django login completed. User authenticated: {request.user.is_authenticated}")
-					
+
 					# Store user ID in session for easy access
 					request.session['user_id'] = str(user.id)
 					request.session['user_email'] = user.email
 					request.session['user_role'] = user.role
 					request.session['is_authenticated'] = True
-					print(f"📝 Session data stored: {dict(request.session)}")
-					
+
 					# Force session save
 					request.session.save()
-					print(f"💾 Session saved. Final session key: {request.session.session_key}")
-					
+
 					# Create a simple auth token for the frontend to use
 					import hashlib
 					import time
@@ -562,11 +537,11 @@ class LoginView(generics.GenericAPIView):
 						response.set_cookie(
 							key='sessionid',
 							value=request.session.session_key,
-							max_age=86400,
-							httponly=False,
-							samesite=None,
-							secure=False,
-							domain=None
+							max_age=settings.SESSION_COOKIE_AGE,
+							httponly=settings.SESSION_COOKIE_HTTPONLY,
+							samesite=settings.SESSION_COOKIE_SAMESITE,
+							secure=settings.SESSION_COOKIE_SECURE,
+							domain=settings.SESSION_COOKIE_DOMAIN,
 						)
 						print("🍪 Session cookie + auth token set")
 					print(f"🎉 Login successful! Returning response with session cookie")
@@ -683,7 +658,6 @@ class StartupCreateView(generics.CreateAPIView):
         print(f"\n🚀=== STARTUP CREATION ===")
         print(f"👤 Authenticated user: {user.username} (ID: {user.id})")
         print(f"📊 Request data keys: {list(request.data.keys())}")
-        print(f"📋 Full request data: {request.data}")
         
         # Validate serializer
         serializer = self.get_serializer(data=request.data)
@@ -965,7 +939,6 @@ class ApplyForCollaborationView(generics.CreateAPIView):
 		print(f"{'='*80}")
 		print(f"🔍 Request method: {request.method}")
 		print(f"🔍 Request path: {request.path}")
-		print(f"🔍 Request data: {request.data}")
 		print(f"🔍 Request data type: {type(request.data)}")
 		print(f"🔍 Request data keys: {list(request.data.keys()) if hasattr(request.data, 'keys') else 'N/A'}")
 		

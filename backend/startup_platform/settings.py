@@ -216,6 +216,13 @@ CSRF_TRUSTED_ORIGINS = [
     "http://localhost:8000",
     "http://127.0.0.1:8000",
 ]
+# Production origins (e.g. https://startlnk.xyz,https://www.startlnk.xyz).
+# The deployment framework derives these from DOMAIN in deployment/config.
+CSRF_TRUSTED_ORIGINS += config(
+    'CSRF_TRUSTED_ORIGINS',
+    default='',
+    cast=lambda v: [s.strip() for s in v.split(',') if s.strip()],
+)
 CSRF_COOKIE_NAME = 'csrftoken'
 
 # Session
@@ -335,6 +342,11 @@ DEFAULT_FROM_EMAIL = config('EMAIL_HOST_USER', default='noreply@startupplatform.
 SERVER_EMAIL = config('EMAIL_HOST_USER', default='noreply@startupplatform.com')
 
 # Logging
+# In production the deployment framework points this at the persistent
+# shared/logs directory, so the log survives releases and is rotated by
+# logrotate. Locally it stays next to manage.py.
+DJANGO_LOG_FILE = config('DJANGO_LOG_FILE', default=str(BASE_DIR / 'django.log'))
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -342,7 +354,7 @@ LOGGING = {
         'file': {
             'level': 'INFO',
             'class': 'logging.FileHandler',
-            'filename': BASE_DIR / 'django.log',
+            'filename': DJANGO_LOG_FILE,
         },
         'console': {
             'level': 'INFO',
