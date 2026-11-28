@@ -59,9 +59,17 @@ Principle of Least Privilege (PoLP) requires that application files are owned by
 
 ---
 
-## 4. Enforcement via `permissions.sh`
+## 4. How `deploy.sh` Applies These
 
-The deployment framework includes a dedicated permission enforcement script (`deployment/scripts/permissions.sh`) executed at the end of every deploy and update cycle to ensure permissions never drift:
+There is no separate permissions script; `deploy.sh` applies ownership as it builds each release, using the helpers in `deployment/lib/permissions.sh`:
+
+- Release code (`releases/<ts>/`) is written by root and is world-readable, so the service user can run it but cannot modify it.
+- `shared/media` and `shared/logs` are owned by `${DEPLOY_USER}:${DEPLOY_GROUP}` (0775) so Gunicorn can write uploads and logs.
+- `shared/logs/django.log` is pre-created owned by `${DEPLOY_USER}` before any `manage.py` command runs as root.
+- Every directory above `DEPLOY_ROOT` gets `o+x` (traverse only) so Nginx (`www-data`) can reach `/home/<user>/...` — Ubuntu creates home directories as 0750.
+- Each release's `backend/.env` is `0640 ${DEPLOY_USER}:${DEPLOY_GROUP}`.
+
+The block below is a manual reference for repairing permissions by hand; it is not run automatically:
 
 ```bash
 # Core ownership reset

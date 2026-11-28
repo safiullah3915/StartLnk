@@ -23,5 +23,5 @@ This document records the additive migration rules and transition plan for the S
 ## Validation & Deprecation Criteria
 - Legacy configuration files will only be proposed for archival/removal after:
   1. Full execution of Phase 4 (Core Deployment Scripts) on a target server.
-  2. Successful deployment, SSL setup, and verification via `verify.sh`.
+  2. Successful deployment, SSL setup, and the post-cutover verification built into `deploy.sh` (Stage 10).
   3. Explicit approval from the user/operator.

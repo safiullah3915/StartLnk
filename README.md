@@ -81,9 +81,8 @@ The platform supports **three distinct user roles**, each with tailored dashboar
 - Profile and startup embedding vectors (all-MiniLM-L6-v2)
 
 ### 🔐 Authentication & Security
-- Custom **JWT authentication** with access/refresh token rotation
+- Session-based auth (secure, HTTP-only cookies in production) plus a Bearer token cached in Redis
 - **Google OAuth 2.0** integration for social sign-in
-- Session-based auth with secure HTTP-only cookies
 - Email verification with 6-digit OTP codes
 - Bcrypt password hashing with custom Django auth backend
 - Rate limiting on sensitive endpoints
@@ -146,7 +145,7 @@ The platform supports **three distinct user roles**, each with tailored dashboar
 │                                                             │
 │  ┌──────────┐  ┌──────────────┐  ┌────────────────────┐    │
 │  │   Auth   │  │  API Views   │  │   SEO Module       │    │
-│  │  (JWT)   │  │  (ViewSets)  │  │ (Sitemaps/Schema)  │    │
+│  │(Sessions)│  │  (ViewSets)  │  │ (Sitemaps/Schema)  │    │
 │  └──────────┘  └──────────────┘  └────────────────────┘    │
 │  ┌──────────────────┐  ┌──────────────────────────────┐    │
 │  │  Services Layer  │  │    Recommendation Engine     │    │
@@ -191,8 +190,7 @@ The platform supports **three distinct user roles**, each with tailored dashboar
 | **Django REST Framework** | RESTful API layer |
 | **PostgreSQL** | Production database |
 | **SQLite** | Development database |
-| **Redis + django-redis** | Caching layer (presence, rate limiting) |
-| **PyJWT** | JSON Web Token authentication |
+| **Redis + django-redis** | Cache — login tokens, presence, rate limiting (required in production) |
 | **bcrypt** | Password hashing |
 | **Pillow** | Image processing |
 | **APScheduler** | Background task scheduling |
@@ -204,9 +202,9 @@ The platform supports **three distinct user roles**, each with tailored dashboar
 |------------|---------|
 | **Nginx** | Reverse proxy, SSL, static serving |
 | **Gunicorn** | WSGI HTTP server |
-| **Docker & Docker Compose** | Containerization |
+| **systemd** | Gunicorn socket + service management |
 | **Let's Encrypt / Certbot** | SSL certificates |
-| **DigitalOcean VPS** | Production hosting |
+| **Amazon EC2 (Ubuntu 24.04)** | Production hosting |
 
 <br/>
 
@@ -223,7 +221,7 @@ StartLnk/
 │   │   ├── views.py                # API views and endpoints (~120KB)
 │   │   ├── serializers.py          # DRF serializers (~47KB)
 │   │   ├── urls.py                 # URL routing (150+ endpoints)
-│   │   ├── authentication.py       # JWT auth, email verification, token management
+│   │   ├── authentication.py       # Email verification codes (+ legacy, unused JWT helpers)
 │   │   ├── backends.py             # Custom bcrypt auth backend
 │   │   ├── middleware.py           # Custom middleware
 │   │   ├── signals.py             # Django signals
@@ -240,9 +238,8 @@ StartLnk/
 │   │       ├── sitemap.py         # Dynamic sitemap generation
 │   │       └── views.py          # SEO endpoint views
 │   ├── startup_platform/          # Django project settings
-│   │   ├── settings.py            # Configuration (CORS, JWT, Cache, etc.)
+│   │   ├── settings.py            # Configuration (CORS, cookies, cache, logging)
 │   │   └── urls.py               # Root URL configuration
-│   ├── Dockerfile                 # Backend container definition
 │   ├── requirements.txt           # Python dependencies
 │   └── .env.example              # Environment variable template
 │
@@ -285,10 +282,11 @@ StartLnk/
 │   ├── package.json              # Node.js dependencies
 │   └── .env.development          # Development environment variables
 │
-├── nginx/
-│   └── startlnk.conf            # Production Nginx configuration
+├── deployment/                   # Server setup + release scripts (see deployment/README.md)
 │
-├── docker-compose.yml            # Multi-service Docker orchestration
+├── nginx/
+│   └── startlnk.conf            # Old server's hand-written Nginx config (reference only)
+│
 ├── .gitignore                    # Git ignore rules
 └── README.md                     # This file
 ```
@@ -380,12 +378,12 @@ The frontend will be available at `http://localhost:5173`
 | `DB_PASSWORD` | Database password | — |
 | `DB_HOST` | Database host | — |
 | `DB_PORT` | Database port | — |
-| `JWT_SECRET_KEY` | Secret key for JWT signing | — |
-| `JWT_COOKIE_SECURE` | Secure flag for JWT cookies | `False` |
 | `GOOGLE_CLIENT_ID` | Google OAuth client ID | — |
 | `EMAIL_HOST_USER` | SMTP email address | — |
 | `EMAIL_HOST_PASSWORD` | SMTP app password | — |
-| `REDIS_URL` | Redis connection URL (optional) | — |
+| `REDIS_URL` | Redis connection URL (optional locally, **required in production**) | — |
+| `CSRF_TRUSTED_ORIGINS` | Extra HTTPS origins, comma-separated | — |
+| `DJANGO_LOG_FILE` | Path of the Django log file | `backend/django.log` |
 
 ### Frontend (`frontend/.env.development`)
 
@@ -501,52 +499,28 @@ The backend exposes **150+ RESTful endpoints** organized by domain:
 
 ```
 React + Vite  →  Nginx  →  Gunicorn (Unix Socket)  →  Django  →  PostgreSQL
-                                                                    Redis
-```
+                                     ### Deployment
 
-### Deployment Steps
-
-#### Backend
-
-```bash
-cd backend
-source venv/bin/activate
-git pull origin main
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py collectstatic --noinput
-sudo systemctl restart gunicorn
-sudo systemctl reload nginx
-```
-
-#### Frontend
+Production runs on a single Ubuntu 24.04 server, deployed by the scripts in
+[`deployment/`](deployment/). [`deployment/README.md`](deployment/README.md)
+is the full runbook: EC2 setup, first deploy, HTTPS, migrating data, rollback
+and troubleshooting.
 
 ```bash
-cd frontend
-git pull origin main
-npm install
-npm run build
-sudo cp -r dist/* /var/www/startlnk/
-sudo systemctl reload nginx
+# One-time, on a fresh server
+sudo bash deployment/install.sh
+sudo bash deployment/postgres.sh
+sudo bash deployment/deploy.sh
+sudo bash deployment/ssl.sh        # once DNS points at the server
+
+# Every release
+git pull && sudo bash deployment/deploy.sh
+
+# Undo the last release
+sudo bash deployment/rollback.sh
 ```
 
-### Docker (Development)
-
-```bash
-docker-compose up --build
-```
-
-This starts the Django backend on port `8000` and the recommendation service on port `5000`.
-
-### SSL Configuration
-
-SSL certificates are managed by **Certbot** (Let's Encrypt):
-
-```bash
-# Check certificates
-sudo certbot certificates
-
-# Test auto-renewal
+renewal
 sudo certbot renew --dry-run
 ```
 
@@ -554,18 +528,14 @@ sudo certbot renew --dry-run
 
 ## 🧪 Testing
 
-The project includes test suites for critical functionality:
+The Django test suite lives in `backend/api/tests.py`:
 
 ```bash
-# Run backend tests
 cd backend
-python -m pytest test_auth_endpoints.py
-python -m pytest test_complete_auth_flow.py
-python -m pytest test_pitch_endpoints.py
-python -m pytest test_notification_api.py
-python -m pytest test_interaction_count.py
-python -m pytest test_logout.py
+python manage.py test api
 ```
+
+The `backend/test_*.py` files are manual scripts that call a running server.
 
 <br/>
 

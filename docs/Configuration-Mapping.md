@@ -7,14 +7,14 @@ To prevent configuration drift, credentials mismatch, and manual duplication acr
 The operator modifies only one file:
 `deployment/config`
 
-During deployment or update execution, `generate-config.sh` parses `deployment/config` against templates in `deployment/templates/` to produce all operational configuration files automatically.
+During every deployment, `deploy.sh` (Stage 2, via `render_template` in `lib/helpers.sh`) parses `deployment/config` against templates in `deployment/templates/` to produce all operational configuration files automatically.
 
 ```
                          ┌──────────────────┐
                          │ deployment/config│
                          └────────┬─────────┘
                                   │
-                       generate-config.sh
+                           deploy.sh
                                   │
        ┌──────────────────────────┼──────────────────────────┬──────────────────────────┐
        ▼                          ▼                          ▼                          ▼
@@ -45,11 +45,13 @@ During deployment or update execution, `generate-config.sh` parses `deployment/c
 | `DB_HOST` | `DB_HOST` | Database host (`localhost`) |
 | `DB_PORT` | `DB_PORT` | Database port (`5432`) |
 | `GOOGLE_CLIENT_ID` | `GOOGLE_CLIENT_ID` | OAuth Client ID for Google Auth |
-| `JWT_SECRET_KEY` | `JWT_SECRET_KEY` | Secret key for JWT token generation |
-| `JWT_COOKIE_SECURE` | `JWT_COOKIE_SECURE` | Secure flag for JWT cookies (`True` for HTTPS) |
-| `DOMAIN` | `CORS_ALLOWED_ORIGINS` | Allowed CORS origins (`https://${DOMAIN},https://www.${DOMAIN}`) |
+| `JWT_SECRET_KEY` | `JWT_SECRET_KEY` | Secret for the legacy JWT module (unused by the current session + cached-token auth) |
+| `JWT_COOKIE_SECURE` | `JWT_COOKIE_SECURE` | Legacy JWT cookie flag (unused) |
+| `DOMAIN`, `SERVER_IP` | `ALLOWED_HOSTS` | Derived unless set: `${DOMAIN},www.${DOMAIN},${SERVER_IP},localhost,127.0.0.1` |
+| `DOMAIN` | `CSRF_TRUSTED_ORIGINS` | Derived unless set: `https://${DOMAIN},https://www.${DOMAIN}` |
 | `EMAIL_*` | `EMAIL_*` | SMTP credentials and backend settings |
-| `REDIS_URL` | `REDIS_URL` | Redis connection string (`redis://127.0.0.1:6379/0`) |
+| `REDIS_URL` | `REDIS_URL` | Redis connection string (`redis://127.0.0.1:6379/0`). **Required** — deploy stops if Redis is unreachable |
+| `DEPLOY_ROOT` | `DJANGO_LOG_FILE` | `${DEPLOY_ROOT}/shared/logs/django.log` (persistent, rotated) |
 
 ---
 
@@ -78,9 +80,9 @@ During deployment or update execution, `generate-config.sh` parses `deployment/c
 | `DEPLOY_ROOT` | `{{FRONTEND_DIST_DIR}}` | `root ${DEPLOY_ROOT}/current/frontend/dist;` |
 | `DEPLOY_ROOT` | `{{STATIC_ROOT}}` | `alias ${DEPLOY_ROOT}/current/backend/staticfiles/;` |
 | `DEPLOY_ROOT` | `{{MEDIA_ROOT}}` | `alias ${DEPLOY_ROOT}/shared/media/;` |
-| `APP_NAME` | `{{SOCKET_PATH}}` | `proxy_pass http://unix:/run/${APP_NAME}.sock;` |
-| `DOMAIN` | `{{SSL_CERT_PATH}}` | `ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;` |
-| `DOMAIN` | `{{SSL_KEY_PATH}}` | `ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;` |
+| `APP_NAME` | `{{SOCKET_PATH}}` | `upstream ${APP_NAME}_backend { server unix:/run/${APP_NAME}.sock; }` |
+| `DOMAIN` | `{{SSL_CERT_PATH}}` | `/etc/letsencrypt/live/${DOMAIN}/fullchain.pem` once `ssl.sh` has run; `/etc/ssl/${APP_NAME}/selfsigned.crt` before |
+| `DOMAIN` | `{{SSL_KEY_PATH}}` | `/etc/letsencrypt/live/${DOMAIN}/privkey.pem` once `ssl.sh` has run; `/etc/ssl/${APP_NAME}/selfsigned.key` before |
 
 ---
 

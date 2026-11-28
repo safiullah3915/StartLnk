@@ -42,7 +42,9 @@ To achieve zero-downtime deployments, atomic rollbacks, and isolation of transie
     ├── config.example                       # Master config template
     ├── project.yml                          # Project manifest
     ├── templates/                           # Nginx, Systemd, Env templates
-    └── scripts/                             # Framework automation scripts
+    ├── install.sh / postgres.sh             # One-time server preparation
+    ├── deploy.sh / ssl.sh / rollback.sh     # Release, certificate, rollback
+    └── lib/                                 # Shared shell libraries
 ```
 
 ## Directory Purpose Definitions
@@ -50,7 +52,7 @@ To achieve zero-downtime deployments, atomic rollbacks, and isolation of transie
 ### 1. `releases/`
 - **Purpose**: Stores immutable timestamped release directories (`YYYYMMDD-HHMMSS`).
 - **Characteristics**: Each release contains a fresh git clone, its own isolated Python `venv`, its own `dist/` production frontend build, and its own `staticfiles/` collection.
-- **Lifecycle**: Managed by `deploy.sh` and `update.sh`. Up to `KEEP_RELEASES` (default: 5) historical releases are retained. Older releases are automatically pruned.
+- **Lifecycle**: Created by `deploy.sh`. The newest `KEEP_RELEASES` (default: 5) are retained, plus whichever release `current` points at; older ones are pruned at the end of each deploy. `rollback.sh` switches between retained releases.
 
 ### 2. `current` (Symlink)
 - **Purpose**: An atomic symbolic link pointing to the active release directory (`releases/YYYYMMDD-HHMMSS/`).

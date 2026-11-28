@@ -1,7 +1,7 @@
 # StartLnk — Production Deployment Validation Guide & Test Plan
 
 > **Document Purpose**: End-to-end operational guide for testing and validating `deployment/install.sh` and `deployment/deploy.sh` on a completely clean Ubuntu VPS.  
-> **Target Environment**: Fresh Ubuntu 24.04 LTS / 22.04 LTS VPS (DigitalOcean, AWS, Azure, Hetzner, Vultr, Linode, Oracle Cloud).
+> **Target Environment**: Fresh Ubuntu 24.04 LTS VPS (22.04 is not supported: its Python 3.10 cannot run Django 6) (DigitalOcean, AWS, Azure, Hetzner, Vultr, Linode, Oracle Cloud).
 
 ---
 
@@ -11,7 +11,7 @@ Before initiating testing on a fresh VPS, ensure the cloud instance meets these 
 
 | Resource | Minimum Requirement | Recommended Specification | Rationale |
 |----------|---------------------|---------------------------|-----------|
-| **Operating System** | Ubuntu 22.04 LTS (x86_64) | Ubuntu 24.04 LTS (x86_64) | Tested kernel 6.8+ & systemd daemons |
+| **Operating System** | Ubuntu 24.04 LTS (x86_64) | Ubuntu 24.04 LTS (x86_64) | Tested kernel 6.8+ & systemd daemons |
 | **CPU** | 1 vCPU | 2 vCPUs | Accelerates Node.js `vite build` compilation |
 | **RAM** | 1.5 GiB | 2.0 GiB | Django + Gunicorn + Redis + PostgreSQL footprint |
 | **Swap** | 1.0 GiB file swap | 2.0 GiB file swap (`/swapfile`) | Prevents OOM kills during `npm run build` |
@@ -88,7 +88,7 @@ sudo systemctl reload nginx
 
 | Stage | Objective | Execution Command | Expected Result | Verification Check | Failure Recovery |
 |-------|-----------|-------------------|-----------------|--------------------|------------------|
-| **1. Server Prep** | Verify OS & root access | `uname -a && id` | Ubuntu 22.04/24.04 (uid=0) | Exit status 0 | Upgrade OS / login via sudo |
+| **1. Server Prep** | Verify OS & root access | `uname -a && id` | Ubuntu 24.04 (uid=0) | Exit status 0 | Upgrade OS / login via sudo |
 | **2. Repo Clone** | Fetch deployment framework | `git clone ...` | Code checked out at target path | `ls -la deployment/` | Check git URL & SSH keys |
 | **3. Master Config** | Define single source of truth | `cp deployment/config.example deployment/config` | File created with mode `0600` | `test -f deployment/config` | Fill required variables |
 | **4. System Install** | Install system dependencies | `sudo bash deployment/install.sh` | All APT packages installed | `node -v && python3 -V && psql -V` | Inspect `/var/log/startlnk_install.log` |
@@ -231,7 +231,7 @@ Execute this checklist after `deploy.sh` completes to verify 100% operational fu
 
 ### 9. Missing or Unreadable `.env` File
 - **Symptoms**: Django uses default insecure keys or sqlite database instead of PostgreSQL.
-- **Possible Causes**: `generate-config.sh` or template rendering failed; file permissions restricted.
+- **Possible Causes**: Template rendering in `deploy.sh` failed; file permissions restricted.
 - **Diagnosis Commands**:
   ```bash
   ls -la /home/safi/startlnk/current/backend/.env
@@ -280,7 +280,7 @@ Use this matrix during testing on every deployment run:
 | Step # | Operation / Command | Target Component | Expected Output | Pass/Fail Criteria |
 |--------|---------------------|------------------|-----------------|-------------------|
 | **V-01** | `check_root` | System | Exit code 0 | PASS if EUID=0 |
-| **V-02** | `check_ubuntu` | OS | `Ubuntu 22.04` or `24.04` | PASS if supported |
+| **V-02** | `check_ubuntu` | OS | `Ubuntu 24.04` | PASS if supported (warns otherwise) |
 | **V-03** | `python3 --version` | Python | `Python 3.12.x` or `3.11.x` | PASS if >= 3.11 |
 | **V-04** | `node -v` | Node.js | `v20.x.x` | PASS if >= 18 |
 | **V-05** | `psql --version` | PostgreSQL | `psql 16.x` | PASS if >= 14 |
@@ -299,16 +299,16 @@ Use this matrix during testing on every deployment run:
 A thorough audit of all framework files implemented so far (`deployment/config.example`, `deployment/project.yml`, `deployment/templates/*`, `deployment/lib/*`, `install.sh`, `deploy.sh`) reveals the following findings:
 
 ### 1. Missing Items
-- **No Database Helper Script**: `install.sh` currently does not run automated PostgreSQL database/user creation commands (`postgres.sh` placeholder). The database user and schema must be created manually before `deploy.sh` can migrate.
-- **No Log Rotation Config Installed**: `logrotate.conf.template` exists in theory, but neither `install.sh` nor `deploy.sh` currently installs a file into `/etc/logrotate.d/startlnk`.
+- **Database provisioning is a separate step**: run `sudo bash deployment/postgres.sh` after `install.sh` and before the first `deploy.sh`.
+- **Log rotation**: `deploy.sh` installs `/etc/logrotate.d/${APP_NAME}` on every deploy.
 - **No Backup Helper Script**: Scheduled database dumps (`backup.sh`) are not yet created.
 
 ### 2. Risky Assumptions
 - **Pre-existing User `safi`**: Scripts assume `safi` is the deploy user. If run on AWS EC2 (`ubuntu` user) or Azure (`azureuser`), `install.sh` correctly creates `safi`, but permissions must ensure the user has appropriate home directory permissions.
-- **Node.js System Package Version**: `apt-get install nodejs` on stock Ubuntu 24.04 installs Node 18 or 20, but on minimal OS images it might install Node 12/14 unless NodeSource repository is added.
+- **Node.js version**: Ubuntu 24.04's `nodejs` package is 18.x, too old for Vite 7. `install.sh` installs Node 22 LTS from NodeSource instead, and `deploy.sh` refuses to build on anything below 20.19.
 
 ### 3. Portability Considerations
-- **AWS Security Groups**: `install.sh` configures `ufw`, but AWS EC2 and Azure require inbound HTTP (80) and HTTPS (443) rules enabled in their cloud security groups outside the OS.
+- **AWS Security Groups**: `install.sh` installs but does not enable `ufw`; AWS EC2 and Azure require inbound HTTP (80) and HTTPS (443) rules enabled in their cloud security groups outside the OS.
 
 ### 4. Remaining Hardcoded Values Check
 - **Zero hardcoded paths found**: All templates in `deployment/templates/` use `{{MUSTACHE}}` placeholders.

@@ -57,7 +57,7 @@ Following Phase 4.5 framework completion, this report provides an honest assessm
 To ensure total transparency, here is every remaining step that requires operator interaction outside of `install.sh`, `postgres.sh`, and `deploy.sh`:
 
 ### 1. Cloud Instance & Network Provisioning (Cloud Console)
-- **Action**: Provisioning the Ubuntu 24.04/22.04 virtual machine on your cloud provider (DigitalOcean Droplet, AWS EC2, Hetzner Cloud, Vultr, Azure).
+- **Action**: Provisioning the Ubuntu 24.04 virtual machine on your cloud provider (DigitalOcean Droplet, AWS EC2, Hetzner Cloud, Vultr, Azure).
 - **Inbound Security Groups**: If deploying on AWS EC2 or Azure, allowing inbound TCP traffic on ports 22 (SSH), 80 (HTTP), and 443 (HTTPS) in the cloud provider's web console.
 
 ### 2. DNS A Record Mapping (DNS Registrar)

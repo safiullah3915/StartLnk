@@ -81,7 +81,7 @@ Step 6: Cron & Health Probes
 
 ## 2. Restart & Update Sequence
 
-During zero-downtime updates (`update.sh`) or manual service restarts, shutdown and startup must proceed in reverse/forward cascade:
+During deploys (`deploy.sh`), rollbacks (`rollback.sh`) or manual service restarts, shutdown and startup must proceed in reverse/forward cascade:
 
 ```
 Order for Graceful Application Reload:
