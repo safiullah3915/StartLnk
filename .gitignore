@@ -60,6 +60,9 @@ setup.cfg
 node_modules/
 package-lock.json
 yarn.lock
+# The frontend lockfile IS tracked: deploy.sh runs `npm ci`, which needs it to
+# install the exact dependency versions that were tested.
+!frontend/package-lock.json
 
 # Database
 db.sqlite3
@@ -145,6 +148,11 @@ Important.txt
 # ── Deployment Framework (added 2026-08-01) ──────────────────────────────────
 # Google OAuth secret — MUST NOT be in version control
 client_secret.json
+
+# SSH / TLS private keys (e.g. the EC2 key pair .pem) — local only, never commit
+*.pem
+*.key
+*.ppk
 
 # Server-specific deployment config (contains production secrets)
 # Only config.example is tracked; the real config is per-server
