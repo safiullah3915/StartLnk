@@ -72,6 +72,12 @@ function AdminRoute({ children }) {
   return children;
 }
 
+// ── Where a signed-in user belongs instead of the public landing/login pages ─
+// Same rule the login page has always used.
+function signedInHome(user) {
+  return user?.onboarding_completed ? '/search' : '/onboarding-preferences';
+}
+
 // ── Page transition spinner (shown while lazy chunks load) ───────────────────
 function PageLoader() {
   return (
@@ -139,15 +145,24 @@ function AppRoutes() {
           <Routes>
 
             {/* ── Public routes ──────────────────────────────────────────── */}
-            <Route path="/" element={<LandingPage />} />
+            {/* The marketing landing page is for visitors. A signed-in user
+                (including one whose session was restored after reopening
+                the browser) goes straight into the app instead of seeing
+                the landing page with the app navbar on top of it. */}
+            <Route
+              path="/"
+              element={
+                isAuthenticated
+                  ? <Navigate to={signedInHome(user)} replace />
+                  : <LandingPage />
+              }
+            />
 
             <Route
               path="/login"
               element={
                 isAuthenticated
-                  ? (user?.onboarding_completed
-                    ? <Navigate to="/search" replace />
-                    : <Navigate to="/onboarding-preferences" replace />)
+                  ? <Navigate to={signedInHome(user)} replace />
                   : <Login />
               }
             />

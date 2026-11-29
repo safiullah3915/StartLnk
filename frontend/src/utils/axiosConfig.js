@@ -59,15 +59,23 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    // Session expired — clear local state and redirect to login
-    if (error.response?.status === 401) {
+    // A 401 only means "your session expired" for someone who WAS signed in.
+    // For an anonymous visitor it just means "not signed in", which is normal
+    // on public pages — redirecting them used to bounce everyone opening the
+    // landing page straight to /login. Route guards (ProtectedRoute) already
+    // send anonymous users away from pages that need a login.
+    //
+    // Requests can also opt out explicitly with `skipAuthRedirect: true`
+    // (AuthContext's "is anyone signed in?" probe on page load does).
+    if (error.response?.status === 401 && !error.config?.skipAuthRedirect) {
+      const wasSignedIn = !!localStorage.getItem('auth_token');
       localStorage.removeItem('auth_token');
+      localStorage.removeItem('last_activity');
       Cookies.remove('sessionid');
 
-      if (
-        !window.location.pathname.includes('/login') &&
-        !window.location.pathname.includes('/signup')
-      ) {
+      const path = window.location.pathname;
+      const onAuthPage = /^\/(login|signup|portal\/login)(\/|$)/.test(path);
+      if (wasSignedIn && !onAuthPage) {
         window.location.href = '/login';
       }
     }

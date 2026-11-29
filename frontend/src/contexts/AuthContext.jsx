@@ -1,6 +1,28 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { toast } from 'react-toastify';
 import apiClient from '../utils/axiosConfig';
 import { presenceAPI } from '../utils/apiServices';
+import {
+  ACTIVITY_EVENTS,
+  IDLE_TIMEOUT_LABEL,
+  clearActivity,
+  isIdleExpired,
+  markActivity,
+} from '../utils/idleSession';
+
+// How often an open tab checks whether the inactivity limit has passed.
+const IDLE_CHECK_INTERVAL_MS = 60 * 1000;
+
+function notifyIdleLogout() {
+  // Deferred so the ToastContainer (mounted once auth loading finishes) is
+  // there to show it.
+  setTimeout(() => {
+    toast.info(`You were signed out after ${IDLE_TIMEOUT_LABEL} of inactivity. Please sign in again.`, {
+      toastId: 'idle-logout',
+      autoClose: 8000,
+    });
+  }, 0);
+}
 
 const AuthContext = createContext();
 
@@ -82,11 +104,33 @@ export const AuthProvider = ({ children }) => {
           return;
         }
 
+        // The browser was reopened (or the tab left open) after the
+        // inactivity limit passed: end the session on the server too,
+        // instead of silently restoring it.
+        if (isIdleExpired()) {
+          console.log('⏱️ Inactivity limit passed since last visit - signing out');
+          try {
+            await apiClient.post('/auth/logout', {}, { skipAuthRedirect: true });
+          } catch {
+            /* already invalid server-side — nothing to undo */
+          }
+          localStorage.removeItem('auth_token');
+          clearActivity();
+          setUser(null);
+          setIsAuthenticated(false);
+          setLoading(false);
+          notifyIdleLogout();
+          return;
+        }
+
         // Prefer JWT if present
         if (authToken) {
           console.log('🔑 Found auth_token on page load - fetching user data');
           const { default: client } = await import('../utils/axiosConfig');
-          const response = await client.get('/api/users/profile-data');
+          // skipAuthRedirect: a stale token is not an error worth a redirect;
+          // the visitor simply continues as signed out on whatever page
+          // they opened (route guards handle protected pages).
+          const response = await client.get('/api/users/profile-data', { skipAuthRedirect: true });
 
           if (response.data && response.data.profile) {
             const profile = response.data.profile;
@@ -102,11 +146,13 @@ export const AuthProvider = ({ children }) => {
             };
             setUser(userData);
             setIsAuthenticated(true);
+            markActivity(true); // opening the site counts as activity
             console.log('✅ User restored via JWT:', userData.username);
             setLoading(false);
             return;
           }
           // Fallback: treat as authenticated even if profile missing
+          markActivity(true);
           setIsAuthenticated(true);
           console.log('⚠️ JWT present but profile missing; marking as authenticated');
           setLoading(false);
@@ -123,7 +169,10 @@ export const AuthProvider = ({ children }) => {
         {
           const { default: client } = await import('../utils/axiosConfig');
           try {
-            const response = await client.get('/api/users/profile-data');
+            // skipAuthRedirect: for an anonymous visitor this 401 is the
+            // expected answer, not an expired session. Without it every
+            // visitor opening the landing page was redirected to /login.
+            const response = await client.get('/api/users/profile-data', { skipAuthRedirect: true });
             if (response.data && response.data.profile) {
               const profile = response.data.profile;
               const userData = {
@@ -138,11 +187,13 @@ export const AuthProvider = ({ children }) => {
               };
               setUser(userData);
               setIsAuthenticated(true);
+              markActivity(true);
               console.log('✅ User restored via session cookie:', userData.username);
               setLoading(false);
               return;
             }
             // If profile missing but session exists, consider authenticated
+            markActivity(true);
             setIsAuthenticated(true);
             console.log('⚠️ Session present but profile missing; marking as authenticated');
             setLoading(false);
@@ -157,7 +208,15 @@ export const AuthProvider = ({ children }) => {
           }
         }
       } catch (e) {
-        console.error('❌ Unexpected error during auth restore:', e);
+        if (e?.response?.status === 401) {
+          // Stored token no longer valid server-side: forget it so the next
+          // visit doesn't retry it.
+          console.warn('❌ Stored auth token rejected - continuing signed out');
+          localStorage.removeItem('auth_token');
+          clearActivity();
+        } else {
+          console.error('❌ Unexpected error during auth restore:', e);
+        }
         setIsAuthenticated(false);
         setUser(null);
         setLoading(false);
@@ -187,7 +246,8 @@ export const AuthProvider = ({ children }) => {
           localStorage.setItem('auth_token', authToken);
           console.log('🔑 Auth token stored in localStorage');
         }
-        
+        markActivity(true);
+
         // Set user and authenticate
         const userData = {
           ...user,
@@ -247,7 +307,8 @@ export const AuthProvider = ({ children }) => {
           localStorage.setItem('auth_token', authToken);
           console.log('🔑 Auth token stored in localStorage after signup');
         }
-        
+        markActivity(true);
+
         // Simplified - automatically set as authenticated after signup
         const userData = {
           ...user,
@@ -319,26 +380,91 @@ export const AuthProvider = ({ children }) => {
     };
   };
 
-  const logout = async () => {
+  const logout = async ({ reason } = {}) => {
     try {
-      await apiClient.post('/auth/logout');
+      // skipAuthRedirect: if the session already expired server-side this
+      // returns 401; that must not trigger a hard reload, which would also
+      // swallow the "signed out" message below.
+      await apiClient.post('/auth/logout', {}, { skipAuthRedirect: true });
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      // Clear auth token
+      // Clear auth token (other open tabs see this via the storage event)
       localStorage.removeItem('auth_token');
+      clearActivity();
       console.log('🔑 Auth token cleared from localStorage');
-      
+
       setUser(null);
       setIsAuthenticated(false);
+      if (reason === 'idle') notifyIdleLogout();
     }
   };
+
+  // The idle watcher below is set up once per sign-in; a ref lets it always
+  // call the current logout without re-subscribing every render.
+  const logoutRef = useRef(logout);
+  logoutRef.current = logout;
+
+  // ── Inactivity sign-out ─────────────────────────────────────────────────
+  // While signed in: record real user input, and sign out once nothing has
+  // happened in ANY tab for IDLE_TIMEOUT_MS. Also follows sign-outs that
+  // happen in another tab.
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+
+    let signingOut = false;
+
+    const signOutIfIdle = () => {
+      if (signingOut || !isIdleExpired()) return;
+      signingOut = true;
+      console.log('⏱️ Inactivity limit reached - signing out');
+      logoutRef.current({ reason: 'idle' });
+    };
+
+    const onActivity = () => {
+      // Check first: coming back to an expired tab must sign out, not have
+      // the first mouse movement quietly renew the session.
+      if (isIdleExpired()) {
+        signOutIfIdle();
+      } else {
+        markActivity();
+      }
+    };
+
+    // Background tabs get their timers throttled, so also check the moment
+    // a tab becomes visible again.
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') signOutIfIdle();
+    };
+
+    // Another tab signed out (manually or idle): mirror it here.
+    const onStorage = (event) => {
+      if (event.key === 'auth_token' && event.newValue === null) {
+        setUser(null);
+        setIsAuthenticated(false);
+      }
+    };
+
+    ACTIVITY_EVENTS.forEach((name) => window.addEventListener(name, onActivity, { passive: true }));
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('storage', onStorage);
+    const intervalId = setInterval(signOutIfIdle, IDLE_CHECK_INTERVAL_MS);
+    signOutIfIdle();
+
+    return () => {
+      ACTIVITY_EVENTS.forEach((name) => window.removeEventListener(name, onActivity));
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('storage', onStorage);
+      clearInterval(intervalId);
+    };
+  }, [isAuthenticated]);
 
   const setAuthData = (userData, authToken) => {
     if (authToken) {
       localStorage.setItem('auth_token', authToken);
       console.log('🔑 Auth token stored in localStorage via setAuthData');
     }
+    markActivity(true);
     setUser(userData);
     setIsAuthenticated(true);
   };
